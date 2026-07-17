@@ -44,6 +44,7 @@ class UserCreate(BaseModel):
     shift_id: Optional[str] = None
     vehicle_id: Optional[str] = None
     active: bool = True
+    permissions: Optional[List[str]] = None  # sidebar menu keys the user can access; None = role defaults
 
 
 class UserUpdate(BaseModel):
@@ -55,6 +56,7 @@ class UserUpdate(BaseModel):
     vehicle_id: Optional[str] = None
     active: Optional[bool] = None
     password: Optional[str] = None
+    permissions: Optional[List[str]] = None
 
 
 # ---------------- Devotee ----------------

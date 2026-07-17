@@ -4,6 +4,7 @@ import PageHeader from "@/components/PageHeader";
 import { Plus, Trash2, Edit3 } from "lucide-react";
 import { toast } from "sonner";
 import { formatApiError } from "@/lib/api";
+import { getMenuOptionsForRole } from "@/lib/menus";
 
 /**
  * Generic CRUD page.
@@ -122,6 +123,56 @@ export default function CrudPage({ title, eyebrow, endpoint, fields, columns, te
                       <input type="color" value={form[f.name] || "#2D6A4F"} onChange={(e) => setForm({...form, [f.name]: e.target.value})} className="w-14 h-10" data-testid={`${testIdPrefix}-field-${f.name}`}/>
                       <input className="bv-input flex-1 font-mono-erp" value={form[f.name] || ""} onChange={(e) => setForm({...form, [f.name]: e.target.value})} />
                     </div>
+                  ) : f.type === "permissions" ? (
+                    (() => {
+                      const roleKey = form[f.roleField || "role"];
+                      const options = getMenuOptionsForRole(roleKey);
+                      if (!roleKey) {
+                        return <div className="text-xs text-[var(--bv-ink-muted)]">Select a role first to configure sidebar permissions.</div>;
+                      }
+                      if (roleKey === "super_admin") {
+                        return <div className="text-xs text-[var(--bv-ink-muted)]">Super Admin has full sidebar access. No restrictions apply.</div>;
+                      }
+                      if (options.length === 0) {
+                        return <div className="text-xs text-[var(--bv-ink-muted)]">This role uses PWA screens and has no sidebar to restrict.</div>;
+                      }
+                      const perms = Array.isArray(form[f.name]) ? form[f.name] : options.map((o) => o.value);
+                      const allChecked = perms.length === options.length;
+                      const toggle = (v) => {
+                        const next = perms.includes(v) ? perms.filter((x) => x !== v) : [...perms, v];
+                        setForm({ ...form, [f.name]: next });
+                      };
+                      const toggleAll = () => {
+                        setForm({ ...form, [f.name]: allChecked ? [] : options.map((o) => o.value) });
+                      };
+                      return (
+                        <div data-testid={`${testIdPrefix}-field-${f.name}`}>
+                          <label className="flex items-center gap-2 text-xs mb-2 select-none">
+                            <input
+                              type="checkbox"
+                              checked={allChecked}
+                              onChange={toggleAll}
+                              data-testid={`${testIdPrefix}-field-${f.name}-all`}
+                            />
+                            <span className="uppercase tracking-widest text-[var(--bv-ink-muted)]">Select All</span>
+                          </label>
+                          <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 border rounded-md p-3 bg-[var(--bv-surface)]/40 max-h-56 overflow-y-auto">
+                            {options.map((o) => (
+                              <label key={o.value} className="flex items-center gap-2 text-sm">
+                                <input
+                                  type="checkbox"
+                                  checked={perms.includes(o.value)}
+                                  onChange={() => toggle(o.value)}
+                                  data-testid={`${testIdPrefix}-perm-${o.value.replace(/[^a-z]+/gi, "-")}`}
+                                />
+                                <span className="truncate">{o.label}</span>
+                              </label>
+                            ))}
+                          </div>
+                          <div className="text-[11px] text-[var(--bv-ink-muted)] mt-1">Changes apply to the user&apos;s sidebar after next login.</div>
+                        </div>
+                      );
+                    })()
                   ) : f.type === "textarea" ? (
                     <textarea
                       data-testid={`${testIdPrefix}-field-${f.name}`}

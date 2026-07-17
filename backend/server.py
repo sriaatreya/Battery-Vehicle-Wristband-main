@@ -288,6 +288,7 @@ async def create_user(body: UserCreate, current: dict = Depends(require_roles("s
         "shift_id": body.shift_id,
         "vehicle_id": body.vehicle_id,
         "active": body.active,
+        "permissions": body.permissions,
         "created_at": now_iso(),
     }
     await db.users.insert_one(doc)

@@ -1,76 +1,16 @@
 import React from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import BrandLogo from "@/components/BrandLogo";
-import {
-  LayoutDashboard, Ticket, Store, Users, ShieldCheck, Clock, Boxes, Bus,
-  QrCode, Printer, RotateCcw, Package, IndianRupee, BarChart3, Bell,
-  MessageCircle, FileText, Settings, ScrollText, Server, HardDriveDownload,
-  UserCog, LogOut, ChevronLeft, ChevronRight, Route as RouteIcon, Palette, Database,
-} from "lucide-react";
+import { LogOut, ChevronLeft, ChevronRight } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
-
-const MENUS = {
-  super_admin: [
-    { to: "/app/dashboard", icon: LayoutDashboard, label: "Dashboard" },
-    { to: "/app/bookings", icon: Ticket, label: "Online Bookings" },
-    { to: "/app/spot-booking", icon: Store, label: "Spot Bookings" },
-    { to: "/app/protocol", icon: ShieldCheck, label: "Booking Approval" },
-    { to: "/app/counters", icon: Store, label: "Counter Management" },
-    { to: "/app/users", icon: Users, label: "User Management" },
-    { to: "/app/shifts", icon: Clock, label: "Shift Management" },
-    { to: "/app/quotas", icon: Boxes, label: "Quota Management" },
-    { to: "/app/slots", icon: Clock, label: "Journey Slots" },
-    { to: "/app/vehicles", icon: Bus, label: "Battery Vehicles" },
-    { to: "/app/routes", icon: RouteIcon, label: "Routes" },
-    { to: "/app/colors", icon: Palette, label: "Wristband Colors" },
-    { to: "/app/fares", icon: IndianRupee, label: "Fares" },
-    { to: "/app/qr-verify", icon: QrCode, label: "QR Verification" },
-    { to: "/app/print-queue", icon: Printer, label: "Wristband Printing" },
-    { to: "/app/reprints", icon: RotateCcw, label: "Reprint Approval" },
-    { to: "/app/stock", icon: Package, label: "Stock Management" },
-    { to: "/app/dcr", icon: IndianRupee, label: "Cash Collection (DCR)" },
-    { to: "/app/reports", icon: BarChart3, label: "Reports & Analytics" },
-    { to: "/app/abstract", icon: BarChart3, label: "Abstract Report" },
-    { to: "/app/driver-report", icon: Bus, label: "Driver Trip Report" },
-    { to: "/app/notifications", icon: Bell, label: "Notifications" },
-    { to: "/app/whatsapp", icon: MessageCircle, label: "WhatsApp Center" },
-    { to: "/app/cms", icon: FileText, label: "CMS" },
-    { to: "/app/audit", icon: ScrollText, label: "Audit Logs" },
-    { to: "/app/system", icon: Server, label: "System Configuration" },
-    { to: "/app/backup", icon: Database, label: "Backup & Restore" },
-    { to: "/app/branding", icon: Palette, label: "Branding & Identity" },
-  ],
-  admin: [
-    { to: "/app/dashboard", icon: LayoutDashboard, label: "Dashboard" },
-    { to: "/app/bookings", icon: Ticket, label: "Bookings" },
-    { to: "/app/protocol", icon: ShieldCheck, label: "Approvals" },
-    { to: "/app/reprints", icon: RotateCcw, label: "Reprint Approval" },
-    { to: "/app/reports", icon: BarChart3, label: "Reports" },
-    { to: "/app/abstract", icon: BarChart3, label: "Abstract" },
-    { to: "/app/whatsapp", icon: MessageCircle, label: "WhatsApp Center" },
-    { to: "/app/cms", icon: FileText, label: "CMS" },
-  ],
-  counter_operator: [
-    { to: "/app/counter", icon: Store, label: "Counter Dashboard" },
-    { to: "/app/spot-booking", icon: Ticket, label: "Spot Booking" },
-    { to: "/app/print-queue", icon: Printer, label: "Print Queue" },
-    { to: "/app/stock", icon: Package, label: "Stock Entry" },
-    { to: "/app/dcr", icon: IndianRupee, label: "Shift / DCR" },
-  ],
-  manager: [
-    { to: "/app/dashboard", icon: LayoutDashboard, label: "Dashboard" },
-    { to: "/app/protocol", icon: ShieldCheck, label: "Protocol Approval" },
-    { to: "/app/reprints", icon: RotateCcw, label: "Reprint Approval" },
-    { to: "/app/bookings", icon: Ticket, label: "Bookings" },
-  ],
-};
+import { getVisibleMenu } from "@/lib/menus";
 
 export default function Sidebar({ collapsed, setCollapsed }) {
   const { user, logout } = useAuth();
   const nav = useNavigate();
   const location = useLocation();
 
-  const menu = MENUS[user?.role] || [];
+  const menu = getVisibleMenu(user);
 
   return (
     <aside

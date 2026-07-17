@@ -15,6 +15,7 @@ const FIELDS = [
   ]},
   { name: "phone", label: "Phone" },
   { name: "active", label: "Active", type: "checkbox" },
+  { name: "permissions", label: "Sidebar Permissions", type: "permissions", roleField: "role" },
 ];
 
 const COLUMNS = [
