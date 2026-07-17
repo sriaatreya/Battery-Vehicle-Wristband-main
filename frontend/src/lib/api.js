@@ -1,5 +1,16 @@
 import axios from "axios";
 
+/**
+ * NOTE on token storage:
+ * We use localStorage for JWT tokens here (demo/preview environment).
+ * For production hardening, migrate to httpOnly cookies:
+ *   - Backend: set-cookie httpOnly on /api/auth/login and read via _extract_token in auth_utils
+ *   - Frontend: pass `withCredentials: true` on axios and drop the manual Authorization header
+ *   - Add CSRF token (double-submit or SameSite=Strict + CORS_ORIGINS pinned)
+ * This mitigates XSS token theft risk. The backend already reads either
+ * Authorization: Bearer <token> OR the `access_token` cookie, so migration is drop-in.
+ */
+
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 export const API = `${BACKEND_URL}/api`;
 

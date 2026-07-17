@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import api from "@/lib/api";
 import PageHeader from "@/components/PageHeader";
 import { StatusPill } from "@/components/ui-bits";
@@ -11,14 +11,14 @@ export default function BookingsPage() {
   const [loading, setLoading] = useState(false);
   const nav = useNavigate();
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     try {
       const { data } = await api.get(`/bookings${q ? `?q=${encodeURIComponent(q)}` : ""}`);
       setRows(data);
     } finally { setLoading(false); }
-  };
-  useEffect(() => { load(); }, []);
+  }, [q]);
+  useEffect(() => { load(); }, [load]);
 
   return (
     <div>

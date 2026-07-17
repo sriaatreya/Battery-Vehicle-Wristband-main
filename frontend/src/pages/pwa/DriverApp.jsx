@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Html5Qrcode } from "html5-qrcode";
 import { useAuth } from "@/context/AuthContext";
 import { useNavigate } from "react-router-dom";
@@ -18,13 +18,15 @@ export default function DriverApp() {
   const scannerRef = useRef(null);
   const scannerInstance = useRef(null);
 
-  const loadTrips = async () => {
+  const loadTrips = useCallback(async () => {
     try {
       const { data } = await api.get("/qr/trips/me");
       setTrips(data);
-    } catch {}
-  };
-  useEffect(() => { loadTrips(); }, []);
+    } catch (err) {
+      console.warn("Failed to load trip history", err);
+    }
+  }, []);
+  useEffect(() => { loadTrips(); }, [loadTrips]);
 
   useEffect(() => {
     if (!user) nav("/login");
@@ -49,13 +51,14 @@ export default function DriverApp() {
         { facingMode: "environment" },
         { fps: 10, qrbox: { width: 260, height: 260 } },
         async (decodedText) => {
-          try { await scannerInstance.current.stop(); } catch {}
+          try { await scannerInstance.current.stop(); } catch (err) { console.warn("stop failed", err); }
           setScanning(false);
           submit(decodedText);
         },
         () => {}
       );
     } catch (e) {
+      console.warn("Camera unavailable", e);
       toast.error("Camera unavailable. Use manual entry.");
       setScanning(false);
     }
@@ -64,7 +67,9 @@ export default function DriverApp() {
   const stopScanner = async () => {
     try {
       if (scannerInstance.current) await scannerInstance.current.stop();
-    } catch {}
+    } catch (err) {
+      console.warn("stop failed", err);
+    }
     setScanning(false);
   };
 
@@ -104,7 +109,7 @@ export default function DriverApp() {
             {!scanning && (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bv-scanner-overlay">
                 <QrCode size={64} className="text-white/40"/>
-                <div className="text-sm text-white/70">Tap "Start Camera" or enter code manually</div>
+                <div className="text-sm text-white/70">Tap &ldquo;Start Camera&rdquo; or enter code manually</div>
               </div>
             )}
           </div>

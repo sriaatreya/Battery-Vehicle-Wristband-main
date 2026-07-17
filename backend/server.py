@@ -19,7 +19,6 @@ import qrcode
 from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, Query, UploadFile, File
 from fastapi.responses import Response
 from starlette.middleware.cors import CORSMiddleware
-from motor.motor_asyncio import AsyncIOMotorClient
 
 from models import (
     now_iso, new_id,
@@ -38,9 +37,7 @@ from auth_utils import (
 )
 
 # ------------ Setup ------------
-mongo_url = os.environ["MONGO_URL"]
-client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ["DB_NAME"]]
+from database import db, close as db_close
 
 app = FastAPI(title="Temple Battery Vehicle ERP + CMS")
 api = APIRouter(prefix="/api")
@@ -928,14 +925,13 @@ async def public_temple_info():
 # ============================================================
 # SEED
 # ============================================================
-async def seed():
-    """Seed initial users, config, and CMS if empty."""
-    # Ensure indexes
+async def _ensure_indexes():
     await db.users.create_index("email", unique=True)
     await db.devotees.create_index("mobile", unique=True)
     await db.bookings.create_index("transaction_id", unique=True)
 
-    # Seed staff users
+
+async def _seed_users():
     seeds = [
         {"email": os.environ.get("SUPER_ADMIN_EMAIL", "admin@temple.gov.in"), "password": os.environ.get("SUPER_ADMIN_PASSWORD", "admin123"), "name": "Super Administrator", "role": "super_admin", "phone": "9999900001"},
         {"email": "admin.ops@temple.gov.in", "password": "admin123", "name": "Operations Admin", "role": "admin", "phone": "9999900002"},
@@ -948,21 +944,15 @@ async def seed():
         existing = await db.users.find_one({"email": s["email"]})
         if not existing:
             await db.users.insert_one({
-                "id": new_id(),
-                "email": s["email"],
-                "password_hash": hash_password(s["password"]),
-                "name": s["name"],
-                "role": s["role"],
-                "phone": s["phone"],
-                "active": True,
-                "created_at": now_iso(),
+                "id": new_id(), "email": s["email"], "password_hash": hash_password(s["password"]),
+                "name": s["name"], "role": s["role"], "phone": s["phone"],
+                "active": True, "created_at": now_iso(),
             })
-        else:
-            # Refresh password to keep in sync with env
-            if not verify_password(s["password"], existing.get("password_hash", "")):
-                await db.users.update_one({"email": s["email"]}, {"$set": {"password_hash": hash_password(s["password"])}})
+        elif not verify_password(s["password"], existing.get("password_hash", "")):
+            await db.users.update_one({"email": s["email"]}, {"$set": {"password_hash": hash_password(s["password"])}})
 
-    # Seed counters
+
+async def _seed_counters_and_slots():
     if await db.counters.count_documents({}) == 0:
         await db.counters.insert_many([
             {"id": new_id(), "name": "Counter 1 - Main Gate", "code": "C1", "type": "battery_vehicle", "active": True, "created_at": now_iso()},
@@ -970,15 +960,11 @@ async def seed():
             {"id": new_id(), "name": "VIP Counter", "code": "VIP", "type": "vip", "active": True, "created_at": now_iso()},
             {"id": new_id(), "name": "Protocol Counter", "code": "PROTO", "type": "protocol", "active": True, "created_at": now_iso()},
         ])
-
-    # Seed slots
     if await db.slots.count_documents({}) == 0:
-        slots = ["06:00 AM", "07:00 AM", "08:00 AM", "09:00 AM", "10:00 AM", "11:00 AM", "12:00 PM", "02:00 PM", "03:00 PM", "04:00 PM", "05:00 PM", "06:00 PM"]
+        times = ["06:00 AM", "07:00 AM", "08:00 AM", "09:00 AM", "10:00 AM", "11:00 AM", "12:00 PM", "02:00 PM", "03:00 PM", "04:00 PM", "05:00 PM", "06:00 PM"]
         await db.slots.insert_many([
-            {"id": new_id(), "time": t, "capacity": 100, "active": True, "created_at": now_iso()} for t in slots
+            {"id": new_id(), "time": t, "capacity": 100, "active": True, "created_at": now_iso()} for t in times
         ])
-
-    # Seed shifts
     if await db.shifts.count_documents({}) == 0:
         await db.shifts.insert_many([
             {"id": new_id(), "name": "Morning", "start_time": "05:00 AM", "end_time": "01:00 PM", "active": True, "created_at": now_iso()},
@@ -986,7 +972,8 @@ async def seed():
             {"id": new_id(), "name": "Night", "start_time": "09:00 PM", "end_time": "05:00 AM", "active": True, "created_at": now_iso()},
         ])
 
-    # Wristband colors
+
+async def _seed_config():
     if await db.wristband_colors.count_documents({}) == 0:
         await db.wristband_colors.insert_many([
             {"id": new_id(), "name": "Green", "hex": "#2D6A4F", "journey_type": "up", "description": "Up Journey", "created_at": now_iso()},
@@ -997,8 +984,6 @@ async def seed():
             {"id": new_id(), "name": "White", "hex": "#F8F9FA", "journey_type": "staff", "description": "Staff", "created_at": now_iso()},
             {"id": new_id(), "name": "Purple", "hex": "#7209B7", "journey_type": "emergency", "description": "Emergency", "created_at": now_iso()},
         ])
-
-    # Fares
     if await db.fares.count_documents({}) == 0:
         await db.fares.insert_many([
             {"id": new_id(), "journey_type": "up", "amount": 50, "created_at": now_iso()},
@@ -1007,20 +992,15 @@ async def seed():
             {"id": new_id(), "journey_type": "protocol", "amount": 0, "created_at": now_iso()},
             {"id": new_id(), "journey_type": "vip", "amount": 200, "created_at": now_iso()},
         ])
-
-    # Routes
     if await db.routes.count_documents({}) == 0:
-        await db.routes.insert_many([
-            {"id": new_id(), "name": "Main Route", "from_place": "Base Camp", "to_place": "Temple Top", "distance_km": 4.5, "created_at": now_iso()},
-        ])
-
-    # Vehicles
+        await db.routes.insert_one({"id": new_id(), "name": "Main Route", "from_place": "Base Camp", "to_place": "Temple Top", "distance_km": 4.5, "created_at": now_iso()})
     if await db.vehicles.count_documents({}) == 0:
         await db.vehicles.insert_many([
             {"id": new_id(), "code": f"BV-{i:03d}", "capacity": 8, "active": True, "created_at": now_iso()} for i in range(1, 11)
         ])
 
-    # CMS pages
+
+async def _seed_cms():
     default_pages = {
         "homepage": {"title": f"Welcome to {TEMPLE_NAME}", "content": "Book your Battery Vehicle wristband online for a seamless darshan experience."},
         "terms": {"title": "Terms & Conditions", "content": "1. Wristbands are non-transferable.\n2. Journey date and slot cannot be changed after printing.\n3. Cancellations must be made 12 hours in advance."},
@@ -1046,6 +1026,15 @@ async def seed():
         })
 
 
+async def seed():
+    """Seed initial users, config, and CMS if empty."""
+    await _ensure_indexes()
+    await _seed_users()
+    await _seed_counters_and_slots()
+    await _seed_config()
+    await _seed_cms()
+
+
 @app.on_event("startup")
 async def startup():
     await seed()
@@ -1054,7 +1043,7 @@ async def startup():
 
 @app.on_event("shutdown")
 async def shutdown():
-    client.close()
+    db_close()
 
 
 app.include_router(api)

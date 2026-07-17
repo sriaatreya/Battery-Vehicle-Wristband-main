@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import api from "@/lib/api";
 import PageHeader from "@/components/PageHeader";
 import { toast } from "sonner";
@@ -23,10 +23,14 @@ export default function SpotBookingPage() {
     api.get("/fares").then((r) => setFares(r.data));
   }, []);
 
-  useEffect(() => {
+  const computedAmount = useMemo(() => {
     const f = fares.find((x) => x.journey_type === form.journey_type);
-    if (f) setForm((prev) => ({ ...prev, amount_collected: f.amount * prev.num_persons }));
-  }, [form.journey_type, form.num_persons, fares]);
+    return f ? f.amount * Number(form.num_persons || 1) : 0;
+  }, [fares, form.journey_type, form.num_persons]);
+
+  useEffect(() => {
+    setForm((prev) => ({ ...prev, amount_collected: computedAmount }));
+  }, [computedAmount]);
 
   const submit = async (e) => {
     e.preventDefault();

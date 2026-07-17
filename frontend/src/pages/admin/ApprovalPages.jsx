@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import api from "@/lib/api";
 import PageHeader from "@/components/PageHeader";
 import { StatusPill } from "@/components/ui-bits";
@@ -9,11 +9,11 @@ export function ReprintApprovalPage() {
   const [rows, setRows] = useState([]);
   const [filter, setFilter] = useState("pending");
 
-  const load = async () => {
+  const load = useCallback(async () => {
     const { data } = await api.get(`/reprints${filter ? `?status=${filter}` : ""}`);
     setRows(data);
-  };
-  useEffect(() => { load(); }, [filter]);
+  }, [filter]);
+  useEffect(() => { load(); }, [load]);
 
   const act = async (r, action) => {
     const remarks = action === "reject" ? prompt("Reason?") || "" : "";
@@ -70,11 +70,11 @@ export function ReprintApprovalPage() {
 export function ProtocolApprovalPage() {
   const [rows, setRows] = useState([]);
   const [filter, setFilter] = useState("pending");
-  const load = async () => {
+  const load = useCallback(async () => {
     const { data } = await api.get(`/protocol-requests${filter ? `?status=${filter}` : ""}`);
     setRows(data);
-  };
-  useEffect(() => { load(); }, [filter]);
+  }, [filter]);
+  useEffect(() => { load(); }, [load]);
 
   const act = async (r, action) => {
     const remarks = action === "reject" ? prompt("Reason?") || "" : "";

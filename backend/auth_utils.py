@@ -55,7 +55,7 @@ def _extract_token(request: Request) -> Optional[str]:
 
 async def get_current_user(request: Request) -> dict:
     """Returns the current user dict (staff or devotee)."""
-    from server import db  # lazy import to avoid circular
+    from database import db  # local import avoids any timing issues; no circular chain
 
     token = _extract_token(request)
     if not token:

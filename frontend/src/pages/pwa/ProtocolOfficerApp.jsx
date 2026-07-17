@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { useNavigate } from "react-router-dom";
 import api from "@/lib/api";
@@ -18,13 +18,16 @@ export default function ProtocolOfficerApp() {
     slot_id: "", reference: "", remarks: "", num_persons: 1,
   });
 
-  useEffect(() => { if (!user) nav("/login"); }, [user, nav]);
-  useEffect(() => { api.get("/slots").then((r) => setSlots(r.data)); load(); }, []);
-
-  const load = async () => {
+  const load = useCallback(async () => {
     const { data } = await api.get("/protocol-requests");
     setRows(data);
-  };
+  }, []);
+
+  useEffect(() => { if (!user) nav("/login"); }, [user, nav]);
+  useEffect(() => {
+    api.get("/slots").then((r) => setSlots(r.data));
+    load();
+  }, [load]);
 
   const submit = async (e) => {
     e.preventDefault();
@@ -99,7 +102,7 @@ export default function ProtocolOfficerApp() {
                   <StatusPill status={r.status}/>
                 </div>
                 {r.reference && <div className="text-xs mt-1">Ref: {r.reference}</div>}
-                {r.remarks && <div className="text-xs mt-1 italic">"{r.remarks}"</div>}
+                {r.remarks && <div className="text-xs mt-1 italic">&ldquo;{r.remarks}&rdquo;</div>}
                 {r.status !== "pending" && (
                   <div className="flex items-center gap-1 text-xs mt-2 text-[var(--bv-ink-muted)]">
                     {r.status === "approved" ? <CheckCircle size={12} className="text-emerald-700"/> : <XCircle size={12} className="text-red-600"/>}

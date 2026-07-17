@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import api from "@/lib/api";
 import PageHeader from "@/components/PageHeader";
 import { Plus, Trash2, Edit3 } from "lucide-react";
@@ -15,11 +15,11 @@ export default function CrudPage({ title, eyebrow, endpoint, fields, columns, te
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState({});
 
-  const load = async () => {
+  const load = useCallback(async () => {
     const { data } = await api.get(endpoint);
     setRows(data);
-  };
-  useEffect(() => { load(); }, []);
+  }, [endpoint]);
+  useEffect(() => { load(); }, [load]);
 
   const openNew = () => { setEditing(null); setForm({}); setModalOpen(true); };
   const openEdit = (r) => { setEditing(r); setForm({ ...r }); setModalOpen(true); };
