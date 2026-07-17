@@ -719,14 +719,20 @@ async def my_trips(current: dict = Depends(require_roles("driver"))):
 # ============================================================
 @api.post("/stock")
 async def add_stock(body: StockEntry, current: dict = Depends(require_roles("counter_operator", "admin", "super_admin"))):
-    existing = await db.stock_entries.find_one({"counter_id": body.counter_id, "entry_date": body.entry_date})
+    filt = {"counter_id": body.counter_id, "entry_date": body.entry_date}
+    existing = await db.stock_entries.find_one(filt)
     if existing:
+        eid = existing.get("id") or new_id()
         await db.stock_entries.update_one(
-            {"id": existing["id"]},
-            {"$inc": {"opening": body.opening, "damaged": body.damaged, "returned": body.returned}},
+            filt,
+            {
+                "$inc": {"opening": body.opening, "damaged": body.damaged, "returned": body.returned},
+                "$setOnInsert": {"id": eid, "created_at": now_iso()},
+            },
+            upsert=True,
         )
-        await audit(current, "update", "stock", existing["id"])
-        return {"ok": True, "id": existing["id"]}
+        await audit(current, "update", "stock", eid)
+        return {"ok": True, "id": eid}
     doc = {"id": new_id(), **body.model_dump(), "created_by": current["id"], "created_at": now_iso()}
     await db.stock_entries.insert_one(dict(doc))
     await audit(current, "create", "stock", doc["id"])
