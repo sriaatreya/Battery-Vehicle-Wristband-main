@@ -12,6 +12,9 @@ const DEFAULTS = {
   contact_phone: "1800-000-000",
   contact_email: "info@temple.gov.in",
   address: "Temple Administration Office",
+  hero_image_url: "https://images.pexels.com/photos/22890480/pexels-photo-22890480.jpeg",
+  hero_title: "Book your Battery Vehicle Wristband",
+  hero_subtitle: "Skip the queue with QR-verified wristband tickets. Instant WhatsApp confirmation, secure Aadhaar-verified booking, and dedicated counters for VIPs & Protocol.",
 };
 
 export function BrandingProvider({ children }) {

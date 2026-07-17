@@ -2,18 +2,18 @@ import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import axios from "axios";
 import BrandLogo from "@/components/BrandLogo";
+import { useBranding } from "@/context/BrandingContext";
 import { ArrowRight, Sparkles, QrCode, Bus, ChevronRight, MapPin, Phone, Mail } from "lucide-react";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 export default function PublicHomePage() {
-  const [info, setInfo] = useState({});
+  const brand = useBranding();
   const [ann, setAnn] = useState([]);
   const [faqs, setFaqs] = useState([]);
   const [gal, setGal] = useState([]);
 
   useEffect(() => {
-    axios.get(`${API}/public/temple-info`).then((r) => setInfo(r.data));
     axios.get(`${API}/public/announcements`).then((r) => setAnn(r.data));
     axios.get(`${API}/public/faqs`).then((r) => setFaqs(r.data));
     axios.get(`${API}/public/gallery`).then((r) => setGal(r.data));
@@ -23,19 +23,19 @@ export default function PublicHomePage() {
     <div className="bg-[var(--bv-bg)]">
       {/* Hero */}
       <section className="relative min-h-[560px] flex items-center">
-        <img src="https://images.pexels.com/photos/22890480/pexels-photo-22890480.jpeg" className="absolute inset-0 w-full h-full object-cover" alt=""/>
+        <img src={brand.hero_image_url} className="absolute inset-0 w-full h-full object-cover" alt=""/>
         <div className="absolute inset-0 bg-gradient-to-br from-[#1B4332ee] via-[#3d1a1a99] to-[#D03D2988]"/>
         <div className="relative z-10 max-w-6xl mx-auto px-6 py-16 grid grid-cols-1 md:grid-cols-2 gap-10 items-center w-full">
           <div className="text-white">
             <div className="flex items-center gap-3 mb-4">
               <BrandLogo size={64} />
-              <div className="text-xs tracking-[0.3em] uppercase text-white/80">{info.temple_name || "Temple Administration"}</div>
+              <div className="text-xs tracking-[0.3em] uppercase text-white/80">{brand.temple_name}</div>
             </div>
-            <h1 className="font-serif-heritage text-5xl lg:text-7xl leading-none mt-3">
-              Book your<br/>Battery Vehicle<br/>Wristband
+            <h1 className="font-serif-heritage text-5xl lg:text-6xl leading-tight mt-3">
+              {brand.hero_title}
             </h1>
             <p className="mt-4 text-white/85 text-base max-w-lg leading-relaxed">
-              Skip the queue with QR-verified wristband tickets. Instant WhatsApp confirmation, secure Aadhaar-verified booking, and dedicated counters for VIPs & Protocol.
+              {brand.hero_subtitle}
             </p>
             <div className="mt-8 flex gap-3 flex-wrap">
               <Link data-testid="cta-book-now" to="/devotee/login" className="bv-btn-primary flex items-center gap-2">
@@ -146,16 +146,16 @@ export default function PublicHomePage() {
           <div>
             <div className="flex items-center gap-3 mb-3">
               <BrandLogo size={44} />
-              <div className="font-serif-heritage text-3xl text-[#FFE8C9]">{info.temple_name}</div>
+              <div className="font-serif-heritage text-3xl text-[#FFE8C9]">{brand.temple_name}</div>
             </div>
             <p className="text-white/60 text-sm mt-2 max-w-sm">Official Battery Vehicle booking portal. Enterprise ERP + CMS by Temple Administration.</p>
           </div>
           <div>
             <div className="bv-label-mini text-white/60 mb-2">Contact</div>
             <div className="space-y-1 text-sm">
-              <div className="flex items-center gap-2"><Phone size={12}/> 1800-000-000</div>
-              <div className="flex items-center gap-2"><Mail size={12}/> info@temple.gov.in</div>
-              <div className="flex items-center gap-2"><MapPin size={12}/> Temple Administration Office</div>
+              <div className="flex items-center gap-2"><Phone size={12}/> {brand.contact_phone}</div>
+              <div className="flex items-center gap-2"><Mail size={12}/> {brand.contact_email}</div>
+              <div className="flex items-center gap-2"><MapPin size={12}/> {brand.address}</div>
             </div>
           </div>
           <div>
@@ -169,7 +169,7 @@ export default function PublicHomePage() {
           </div>
         </div>
         <div className="text-center text-xs text-white/40 mt-10 border-t border-white/5 pt-6">
-          © {new Date().getFullYear()} {info.temple_name} · Battery Vehicle Wristband ERP
+          © {new Date().getFullYear()} {brand.temple_name} · Battery Vehicle Wristband ERP
         </div>
       </footer>
     </div>

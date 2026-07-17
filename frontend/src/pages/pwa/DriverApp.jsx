@@ -90,6 +90,31 @@ export default function DriverApp() {
           </button>
         </header>
 
+        {/* Today stats strip */}
+        <div className="px-4 pt-4 grid grid-cols-3 gap-2" data-testid="driver-stats">
+          {(() => {
+            const today = new Date().toISOString().slice(0, 10);
+            const todays = trips.filter((t) => (t.scanned_at || "").slice(0, 10) === today);
+            const ups = todays.filter((t) => t.direction === "up").length;
+            const downs = todays.filter((t) => t.direction === "down").length;
+            const stats = [
+              { label: "Today UP", value: ups, tint: "from-emerald-500 to-emerald-700", icon: ArrowUp },
+              { label: "Today DOWN", value: downs, tint: "from-blue-500 to-blue-700", icon: ArrowDown },
+              { label: "All Trips", value: trips.length, tint: "from-amber-500 to-orange-600", icon: Clock },
+            ];
+            return stats.map((s) => {
+              const Icon = s.icon;
+              return (
+                <div key={s.label} className={`rounded-xl bg-gradient-to-br ${s.tint} p-3 shadow-lg`}>
+                  <Icon size={14} className="text-white/80 mb-1" />
+                  <div className="text-[9px] uppercase tracking-widest text-white/80">{s.label}</div>
+                  <div className="text-xl font-serif-heritage leading-none mt-0.5">{s.value}</div>
+                </div>
+              );
+            });
+          })()}
+        </div>
+
         <div className="p-4">
           <div className="grid grid-cols-2 gap-2 mb-3">
             <button

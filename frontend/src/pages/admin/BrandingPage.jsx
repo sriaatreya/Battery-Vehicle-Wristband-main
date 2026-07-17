@@ -1,12 +1,28 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import api from "@/lib/api";
 import PageHeader from "@/components/PageHeader";
 import { toast } from "sonner";
-import { Save, Image as ImageIcon } from "lucide-react";
+import { Save, Image as ImageIcon, Upload } from "lucide-react";
+
+const MAX_MB = 2;
+
+/** Read a file into a base64 data URL. Throws on files larger than MAX_MB. */
+function fileToDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    if (!file) return reject(new Error("No file"));
+    if (file.size > MAX_MB * 1024 * 1024) return reject(new Error(`Max ${MAX_MB} MB`));
+    const r = new FileReader();
+    r.onload = () => resolve(r.result);
+    r.onerror = () => reject(new Error("Read failed"));
+    r.readAsDataURL(file);
+  });
+}
 
 export default function BrandingPage() {
   const [b, setB] = useState(null);
   const [busy, setBusy] = useState(false);
+  const logoInputRef = useRef(null);
+  const heroInputRef = useRef(null);
 
   useEffect(() => { api.get("/branding").then((r) => setB(r.data)); }, []);
   if (!b) return <div className="p-6 text-sm">Loading…</div>;
@@ -21,12 +37,24 @@ export default function BrandingPage() {
     setBusy(false);
   };
 
+  const uploadImage = async (file, field, ref) => {
+    try {
+      const url = await fileToDataUrl(file);
+      setB({ ...b, [field]: url });
+      toast.success("Image loaded. Click Save to publish.");
+    } catch (e) {
+      toast.error(e.message || "Upload failed");
+    } finally {
+      if (ref?.current) ref.current.value = "";
+    }
+  };
+
   return (
     <div>
       <PageHeader
         eyebrow="Super Admin · Platform"
         title="Branding & Identity"
-        subtitle="Temple name, logo and contact info shown across the public site, staff sidebar, mobile PWAs and printed wristbands."
+        subtitle="Temple name, logo, homepage hero and contact info shown across the public site, staff sidebar, mobile PWAs and printed wristbands."
         right={<button onClick={save} disabled={busy} className="bv-btn-primary flex items-center gap-2" data-testid="branding-save"><Save size={14}/> Save</button>}
       />
 
@@ -38,10 +66,25 @@ export default function BrandingPage() {
           <Field label="Tagline">
             <input className="bv-input" value={b.tagline || ""} onChange={(e) => setB({...b, tagline: e.target.value})} data-testid="branding-tagline"/>
           </Field>
-          <Field label="Logo URL">
-            <input className="bv-input font-mono-erp text-xs" value={b.logo_url || ""} onChange={(e) => setB({...b, logo_url: e.target.value})} data-testid="branding-logo" placeholder="/logo512.png or https://cdn.example/logo.png"/>
-            <div className="text-[10px] text-[var(--bv-ink-muted)] mt-1">Paste an https URL or the /public asset path. Recommended: square PNG ≥ 256×256.</div>
+
+          <Field label="Logo">
+            <div className="flex items-center gap-3">
+              <div className="w-14 h-14 rounded-lg bg-[var(--bv-surface)] border border-[var(--bv-border)] flex items-center justify-center overflow-hidden shrink-0">
+                {b.logo_url ? <img src={b.logo_url} alt="logo" className="w-full h-full object-contain"/> : <ImageIcon size={20} className="text-[var(--bv-ink-muted)]"/>}
+              </div>
+              <div className="flex-1">
+                <input className="bv-input font-mono-erp text-xs" value={b.logo_url || ""} onChange={(e) => setB({...b, logo_url: e.target.value})} data-testid="branding-logo" placeholder="/logo512.png or https://cdn.example/logo.png"/>
+                <div className="flex items-center gap-2 mt-1.5">
+                  <button type="button" onClick={() => logoInputRef.current?.click()} className="bv-btn-outline text-xs flex items-center gap-1 py-1 px-2" data-testid="branding-logo-upload-btn">
+                    <Upload size={12}/> Upload PNG
+                  </button>
+                  <span className="text-[10px] text-[var(--bv-ink-muted)]">Square PNG ≥ 256×256. Max {MAX_MB} MB.</span>
+                </div>
+                <input ref={logoInputRef} data-testid="branding-logo-file" type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" className="hidden" onChange={(e) => uploadImage(e.target.files?.[0], "logo_url", logoInputRef)}/>
+              </div>
+            </div>
           </Field>
+
           <div className="grid grid-cols-2 gap-3">
             <Field label="Primary Color">
               <div className="flex gap-2">
@@ -59,6 +102,36 @@ export default function BrandingPage() {
           <Field label="Address">
             <textarea className="bv-input h-20 py-2" value={b.address || ""} onChange={(e) => setB({...b, address: e.target.value})}/>
           </Field>
+
+          {/* Homepage Hero */}
+          <div className="pt-4 mt-4 border-t border-[var(--bv-border)]">
+            <div className="bv-label-mini text-[var(--bv-primary)] mb-3">Public Homepage · Hero</div>
+
+            <Field label="Hero Image">
+              <div className="flex items-start gap-3">
+                <div className="w-24 h-16 rounded-lg bg-[var(--bv-surface)] border border-[var(--bv-border)] flex items-center justify-center overflow-hidden shrink-0">
+                  {b.hero_image_url ? <img src={b.hero_image_url} alt="hero" className="w-full h-full object-cover"/> : <ImageIcon size={16} className="text-[var(--bv-ink-muted)]"/>}
+                </div>
+                <div className="flex-1">
+                  <input className="bv-input font-mono-erp text-xs" value={b.hero_image_url || ""} onChange={(e) => setB({...b, hero_image_url: e.target.value})} data-testid="branding-hero-image" placeholder="https://cdn.example/hero.jpg"/>
+                  <div className="flex items-center gap-2 mt-1.5">
+                    <button type="button" onClick={() => heroInputRef.current?.click()} className="bv-btn-outline text-xs flex items-center gap-1 py-1 px-2" data-testid="branding-hero-upload-btn">
+                      <Upload size={12}/> Upload Image
+                    </button>
+                    <span className="text-[10px] text-[var(--bv-ink-muted)]">Wide 16:9 or 3:2. Max {MAX_MB} MB.</span>
+                  </div>
+                  <input ref={heroInputRef} data-testid="branding-hero-file" type="file" accept="image/*" className="hidden" onChange={(e) => uploadImage(e.target.files?.[0], "hero_image_url", heroInputRef)}/>
+                </div>
+              </div>
+            </Field>
+
+            <Field label="Hero Title">
+              <input className="bv-input" value={b.hero_title || ""} onChange={(e) => setB({...b, hero_title: e.target.value})} data-testid="branding-hero-title" placeholder="Book your Battery Vehicle Wristband"/>
+            </Field>
+            <Field label="Hero Subtitle">
+              <textarea className="bv-input h-24 py-2" value={b.hero_subtitle || ""} onChange={(e) => setB({...b, hero_subtitle: e.target.value})} data-testid="branding-hero-subtitle" placeholder="Short paragraph shown on the public homepage under the hero title."/>
+            </Field>
+          </div>
         </div>
 
         <div className="bv-card p-5 space-y-3">
@@ -72,6 +145,15 @@ export default function BrandingPage() {
               </div>
             </div>
           </div>
+          {b.hero_image_url && (
+            <div className="rounded-lg overflow-hidden relative h-32">
+              <img src={b.hero_image_url} alt="" className="absolute inset-0 w-full h-full object-cover"/>
+              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent"/>
+              <div className="relative z-10 p-3 h-full flex flex-col justify-end text-white">
+                <div className="font-serif-heritage text-sm leading-tight line-clamp-2">{b.hero_title}</div>
+              </div>
+            </div>
+          )}
           <div className="text-xs text-[var(--bv-ink-muted)] space-y-1 pt-2">
             <div>📞 {b.contact_phone}</div>
             <div>✉️ {b.contact_email}</div>

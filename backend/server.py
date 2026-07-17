@@ -1187,6 +1187,9 @@ class BrandingUpdate(BaseModel):
     contact_phone: Optional[str] = None
     contact_email: Optional[str] = None
     address: Optional[str] = None
+    hero_image_url: Optional[str] = None
+    hero_title: Optional[str] = None
+    hero_subtitle: Optional[str] = None
 
 
 @api.get("/branding")
@@ -1200,6 +1203,9 @@ async def get_branding():
         "contact_phone": doc.get("contact_phone") or "1800-000-000",
         "contact_email": doc.get("contact_email") or "info@temple.gov.in",
         "address": doc.get("address") or "Temple Administration Office",
+        "hero_image_url": doc.get("hero_image_url") or "https://images.pexels.com/photos/22890480/pexels-photo-22890480.jpeg",
+        "hero_title": doc.get("hero_title") or "Book your Battery Vehicle Wristband",
+        "hero_subtitle": doc.get("hero_subtitle") or "Skip the queue with QR-verified wristband tickets. Instant WhatsApp confirmation, secure Aadhaar-verified booking, and dedicated counters for VIPs & Protocol.",
     }
 
 
