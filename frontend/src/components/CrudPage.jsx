@@ -10,7 +10,7 @@ import { getMenuOptionsForRole } from "@/lib/menus";
  * Generic CRUD page.
  * fields: [{name, label, type, required, options: [{value,label}] }]
  */
-export default function CrudPage({ title, eyebrow, endpoint, fields, columns, testIdPrefix = "crud" }) {
+export default function CrudPage({ title, subtitle, eyebrow, endpoint, fields, columns, testIdPrefix = "crud" }) {
   const [rows, setRows] = useState([]);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -54,6 +54,7 @@ export default function CrudPage({ title, eyebrow, endpoint, fields, columns, te
       <PageHeader
         eyebrow={eyebrow}
         title={title}
+        subtitle={subtitle}
         right={
           <button data-testid={`${testIdPrefix}-new-btn`} className="bv-btn-primary flex items-center gap-2" onClick={openNew}>
             <Plus size={16}/> New
@@ -186,6 +187,7 @@ export default function CrudPage({ title, eyebrow, endpoint, fields, columns, te
                       className="bv-input"
                       type={f.type || "text"}
                       value={form[f.name] ?? ""}
+                      placeholder={f.placeholder || ""}
                       onChange={(e) => setForm({ ...form, [f.name]: e.target.value })}
                     />
                   )}

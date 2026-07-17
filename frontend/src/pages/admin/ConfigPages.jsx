@@ -164,24 +164,113 @@ export const FaresPage = () => (
 );
 
 export const QuotasPage = () => (
-  <CrudPage
-    eyebrow="Capacity Planning"
-    title="Quota Management"
-    endpoint="/quotas"
-    testIdPrefix="quotas"
-    fields={[
-      { name: "type", label: "Type", type: "select", required: true, options: [
-        { value: "daily", label: "Daily" }, { value: "slot", label: "Slot" },
-        { value: "counter", label: "Counter" }, { value: "vip", label: "VIP" },
-        { value: "protocol", label: "Protocol" }, { value: "special", label: "Special" },
-      ]},
-      { name: "name", label: "Name", required: true },
-      { name: "count", label: "Count", type: "number", required: true },
-      { name: "journey_date", label: "Journey Date (YYYY-MM-DD)" },
-    ]}
-    columns={[
-      { key: "type", label: "Type" }, { key: "name", label: "Name" },
-      { key: "count", label: "Count" }, { key: "journey_date", label: "Date" },
-    ]}
-  />
+  <div>
+    <QuotaHelpCard />
+    <CrudPage
+      eyebrow="Capacity Planning"
+      title="Quota Management"
+      subtitle="Cap the number of persons per day, slot, counter or VIP/Protocol category. A booking is rejected the moment it would breach any active quota."
+      endpoint="/quotas"
+      testIdPrefix="quotas"
+      fields={[
+        { name: "type", label: "Type", type: "select", required: true, options: [
+          { value: "daily", label: "Daily · Cap devotees per day (all journey types)" },
+          { value: "slot", label: "Slot · Cap devotees for a specific time-slot" },
+          { value: "counter", label: "Counter · Cap devotees a single counter can book" },
+          { value: "vip", label: "VIP · Cap VIP journey bookings" },
+          { value: "protocol", label: "Protocol · Cap Protocol journey bookings" },
+          { value: "special", label: "Special · One-off cap (Navratri / Ekadashi etc.)" },
+        ]},
+        { name: "name", label: "Name (short label)", required: true, placeholder: "e.g. Navratri Peak Day" },
+        { name: "count", label: "Cap (persons)", type: "number", required: true, placeholder: "e.g. 5000" },
+        { name: "journey_date", label: "Journey Date (YYYY-MM-DD, blank = every day)" },
+      ]}
+      columns={[
+        { key: "type", label: "Type" }, { key: "name", label: "Name" },
+        { key: "count", label: "Cap" }, { key: "journey_date", label: "Date" },
+      ]}
+    />
+  </div>
 );
+
+const EXAMPLES = [
+  {
+    type: "daily",
+    name: "Weekday Daily Cap",
+    count: 5000,
+    when: "Blank date → every day",
+    tip: "Global ceiling for total devotees per day across all counters & slots.",
+  },
+  {
+    type: "daily",
+    name: "Navratri 2026 Peak",
+    count: 12000,
+    when: "2026-10-05",
+    tip: "One-off high-capacity day. Overrides regular daily cap for that date.",
+  },
+  {
+    type: "slot",
+    name: "Morning 06:00 Rush Slot",
+    count: 800,
+    when: "Attach the specific Slot record (slot_id)",
+    tip: "Prevents overcrowding of the first Bhawan wave.",
+  },
+  {
+    type: "counter",
+    name: "Gate-2 Counter Cap",
+    count: 1200,
+    when: "Attach the specific Counter (counter_id)",
+    tip: "Load-balance across gates when one queue moves faster.",
+  },
+  {
+    type: "vip",
+    name: "VIP Daily Quota",
+    count: 150,
+    when: "Blank date → every day",
+    tip: "Ensures VIPs get priority without over-issuing wristbands.",
+  },
+  {
+    type: "protocol",
+    name: "Protocol Daily Quota",
+    count: 300,
+    when: "Blank date → every day",
+    tip: "Reserved for Government/VVIP protocol requests.",
+  },
+];
+
+function QuotaHelpCard() {
+  return (
+    <div className="bv-card p-4 mb-4 max-w-5xl" data-testid="quota-help-card">
+      <div className="flex items-start justify-between gap-4 flex-wrap">
+        <div className="min-w-0">
+          <div className="bv-label-mini text-[var(--bv-primary)]">Capacity Planning · How Quotas Work</div>
+          <p className="text-sm text-[var(--bv-ink-muted)] mt-1 max-w-3xl">
+            Each quota row limits the number of <b>persons</b> that can be booked for a matching combination of date + journey-type + slot + counter.
+            The booking API rejects a new booking with <span className="font-mono-erp text-xs bg-[var(--bv-surface)] px-1 rounded">400 quota exceeded</span> the instant any cap would be crossed.
+            Leave <span className="font-mono-erp text-xs">journey_date</span> blank to apply to every day.
+          </p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 mt-4">
+        {EXAMPLES.map((ex) => (
+          <div key={ex.name} className="border border-dashed border-[var(--bv-border)] rounded-lg p-3 text-xs">
+            <div className="flex items-center gap-2 mb-1">
+              <span className="uppercase tracking-widest text-[10px] px-1.5 py-0.5 rounded bg-[var(--bv-primary)]/10 text-[var(--bv-primary)] font-semibold">
+                {ex.type}
+              </span>
+              <span className="font-semibold text-sm">{ex.name}</span>
+            </div>
+            <div className="font-mono-erp text-[11px] text-[var(--bv-ink)]">Cap: {ex.count.toLocaleString("en-IN")} persons</div>
+            <div className="text-[11px] text-[var(--bv-ink-muted)] mt-0.5">When: {ex.when}</div>
+            <div className="text-[11px] text-[var(--bv-ink-muted)] mt-1 italic">{ex.tip}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="text-[11px] text-[var(--bv-ink-muted)] mt-3">
+        💡 <b>Tip:</b> Add a daily quota + a VIP quota + a Protocol quota to run a well-balanced day. Use the &ldquo;Special&rdquo; type for festival overrides.
+      </div>
+    </div>
+  );
+}
