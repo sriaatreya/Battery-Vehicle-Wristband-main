@@ -28,12 +28,25 @@ client.interceptors.request.use((cfg) => {
   return cfg;
 });
 
+// Public routes that should NEVER be force-redirected to /login on a 401.
+const PUBLIC_PATH_PREFIXES = ["/login", "/devotee"];
+const PUBLIC_EXACT_PATHS = ["/", "/terms", "/privacy", "/contact"];
+
+function isPublicPath(pathname) {
+  if (PUBLIC_EXACT_PATHS.includes(pathname)) return true;
+  return PUBLIC_PATH_PREFIXES.some((p) => pathname.startsWith(p));
+}
+
 client.interceptors.response.use(
   (r) => r,
   (err) => {
-    if (err.response?.status === 401 && !err.config?.url?.includes("/auth/login")) {
+    const url = err.config?.url || "";
+    // /auth/me is a benign session probe: a 401 just means "not logged in".
+    // /auth/login errors bubble to the caller and shouldn't redirect either.
+    const isSessionProbe = url.includes("/auth/me") || url.includes("/auth/login");
+    if (err.response?.status === 401 && !isSessionProbe) {
       localStorage.removeItem("bv_user");
-      if (!window.location.pathname.startsWith("/login") && !window.location.pathname.startsWith("/devotee")) {
+      if (!isPublicPath(window.location.pathname)) {
         window.location.href = "/login";
       }
     }

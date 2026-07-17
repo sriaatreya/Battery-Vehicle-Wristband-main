@@ -1,0 +1,25 @@
+{
+  "summary": "Iter 9 retest: /auth/me 401 redirect fix verified. Anonymous visits to '/' now render PublicHomePage on both desktop (1920x900) and mobile (375x812) without redirect. Footer copyright renders verbatim. Auth guard on /app/dashboard still redirects to /login. /login page renders without loop. Password eye toggle switches type correctly. All 6 test items PASS.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "PublicHomePage hero (desktop)", "issues": ["'Start Login' secondary button appears very low-contrast (nearly invisible white outline on bright hero) — readability concern, not part of fix scope."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "api.js interceptor now correctly exempts /auth/me and /auth/login from forced navigation and treats '/', '/terms', '/privacy', '/contact' plus /login and /devotee prefixes as public — clean, minimal fix.",
+    "Non-blocking: consider improving contrast for 'Start Login' hero secondary button (design polish)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a (not tested this iter)", "frontend": "100%"},
+  "test_credentials": "Not needed; admin login not exercised — /app/dashboard auth guard verified via redirect only.",
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Iter 9 confirms fix. Verified: (a) GET / anonymous stays on / (desktop + mobile), (b) footer text exactly '© 2026 Shri Mata Vaishno Devi Shrine Board · Battery Vehicle Wristband ERP' (no template prefix), (c) hero shows 'Shri Mata Vaishno Devi Shrine Board' brand + tagline, (d) /app/dashboard anonymously → /login, (e) /login renders with data-testid=login-page, no loop, (f) login-password-toggle flips input types password↔text. Observed console 401s from /auth/me are benign session probes (interceptor no longer redirects on these).",
+  "rca of the issue": "N/A — fix from iter 8 verified working."
+}
