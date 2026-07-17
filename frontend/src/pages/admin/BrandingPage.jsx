@@ -132,6 +132,18 @@ export default function BrandingPage() {
               <textarea className="bv-input h-24 py-2" value={b.hero_subtitle || ""} onChange={(e) => setB({...b, hero_subtitle: e.target.value})} data-testid="branding-hero-subtitle" placeholder="Short paragraph shown on the public homepage under the hero title."/>
             </Field>
           </div>
+
+          {/* Footer */}
+          <div className="pt-4 mt-4 border-t border-[var(--bv-border)]">
+            <div className="bv-label-mini text-[var(--bv-primary)] mb-3">Public Homepage · Footer</div>
+            <Field label="Footer Description">
+              <textarea className="bv-input h-20 py-2" value={b.footer_description || ""} onChange={(e) => setB({...b, footer_description: e.target.value})} data-testid="branding-footer-description" placeholder="Short blurb shown under the logo in the footer."/>
+            </Field>
+            <Field label="Footer Copyright Line">
+              <input className="bv-input" value={b.footer_copyright || ""} onChange={(e) => setB({...b, footer_copyright: e.target.value})} data-testid="branding-footer-copyright" placeholder="Battery Vehicle Wristband ERP"/>
+              <div className="text-[10px] text-[var(--bv-ink-muted)] mt-1">Displayed as: © {new Date().getFullYear()} {b.temple_name} · {b.footer_copyright || "…"}</div>
+            </Field>
+          </div>
         </div>
 
         <div className="bv-card p-5 space-y-3">

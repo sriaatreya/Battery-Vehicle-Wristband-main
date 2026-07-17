@@ -148,7 +148,7 @@ export default function PublicHomePage() {
               <BrandLogo size={44} />
               <div className="font-serif-heritage text-3xl text-[#FFE8C9]">{brand.temple_name}</div>
             </div>
-            <p className="text-white/60 text-sm mt-2 max-w-sm">Official Battery Vehicle booking portal. Enterprise ERP + CMS by Temple Administration.</p>
+            <p className="text-white/60 text-sm mt-2 max-w-sm">{brand.footer_description}</p>
           </div>
           <div>
             <div className="bv-label-mini text-white/60 mb-2">Contact</div>
@@ -169,7 +169,7 @@ export default function PublicHomePage() {
           </div>
         </div>
         <div className="text-center text-xs text-white/40 mt-10 border-t border-white/5 pt-6">
-          © {new Date().getFullYear()} {brand.temple_name} · Battery Vehicle Wristband ERP
+          © {new Date().getFullYear()} {brand.temple_name} · {brand.footer_copyright}
         </div>
       </footer>
     </div>

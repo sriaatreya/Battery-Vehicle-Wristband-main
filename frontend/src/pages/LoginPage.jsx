@@ -5,11 +5,12 @@ import { useAuth } from "@/context/AuthContext";
 import { useBranding } from "@/context/BrandingContext";
 import { formatApiError } from "@/lib/api";
 import BrandLogo from "@/components/BrandLogo";
-import { LogIn, Shield } from "lucide-react";
+import { LogIn, Shield, Eye, EyeOff } from "lucide-react";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPwd, setShowPwd] = useState(false);
   const [busy, setBusy] = useState(false);
   const { login } = useAuth();
   const brand = useBranding();
@@ -93,14 +94,25 @@ export default function LoginPage() {
             </div>
             <div>
               <label className="bv-label-mini block mb-1.5">Password</label>
-              <input
-                data-testid="login-password"
-                className="bv-input"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
+              <div className="relative">
+                <input
+                  data-testid="login-password"
+                  className="bv-input pr-10"
+                  type={showPwd ? "text" : "password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                />
+                <button
+                  type="button"
+                  data-testid="login-password-toggle"
+                  onClick={() => setShowPwd((s) => !s)}
+                  aria-label={showPwd ? "Hide password" : "Show password"}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-[var(--bv-ink-muted)] hover:text-[var(--bv-ink)]"
+                >
+                  {showPwd ? <EyeOff size={16}/> : <Eye size={16}/>}
+                </button>
+              </div>
             </div>
             <button data-testid="login-submit" disabled={busy} className="bv-btn-primary w-full flex items-center justify-center gap-2">
               <LogIn size={16} /> {busy ? "Signing in..." : "Sign In"}

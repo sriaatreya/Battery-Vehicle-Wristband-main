@@ -1190,6 +1190,8 @@ class BrandingUpdate(BaseModel):
     hero_image_url: Optional[str] = None
     hero_title: Optional[str] = None
     hero_subtitle: Optional[str] = None
+    footer_description: Optional[str] = None
+    footer_copyright: Optional[str] = None
 
 
 @api.get("/branding")
@@ -1206,6 +1208,8 @@ async def get_branding():
         "hero_image_url": doc.get("hero_image_url") or "https://images.pexels.com/photos/22890480/pexels-photo-22890480.jpeg",
         "hero_title": doc.get("hero_title") or "Book your Battery Vehicle Wristband",
         "hero_subtitle": doc.get("hero_subtitle") or "Skip the queue with QR-verified wristband tickets. Instant WhatsApp confirmation, secure Aadhaar-verified booking, and dedicated counters for VIPs & Protocol.",
+        "footer_description": doc.get("footer_description") or "Official Battery Vehicle booking portal. Enterprise ERP + CMS by Temple Administration.",
+        "footer_copyright": doc.get("footer_copyright") or "Battery Vehicle Wristband ERP",
     }
 
 

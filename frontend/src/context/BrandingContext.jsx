@@ -15,6 +15,8 @@ const DEFAULTS = {
   hero_image_url: "https://images.pexels.com/photos/22890480/pexels-photo-22890480.jpeg",
   hero_title: "Book your Battery Vehicle Wristband",
   hero_subtitle: "Skip the queue with QR-verified wristband tickets. Instant WhatsApp confirmation, secure Aadhaar-verified booking, and dedicated counters for VIPs & Protocol.",
+  footer_description: "Official Battery Vehicle booking portal. Enterprise ERP + CMS by Temple Administration.",
+  footer_copyright: "Battery Vehicle Wristband ERP",
 };
 
 export function BrandingProvider({ children }) {
