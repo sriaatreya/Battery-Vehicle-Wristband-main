@@ -18,6 +18,7 @@ import { StockPage, DCRPage } from "@/pages/admin/StockDcrPages";
 import { WhatsAppPage, NotificationsPage, AuditLogsPage, SystemConfigPage } from "@/pages/admin/SystemPages";
 import BackupRestorePage from "@/pages/admin/BackupRestorePage";
 import BrandingPage from "@/pages/admin/BrandingPage";
+import WristbandPrinterSetupPage from "@/pages/admin/WristbandPrinterSetupPage";
 import DriverReportPage from "@/pages/admin/DriverReportPage";
 import DcrPrintPage from "@/pages/admin/DcrPrintPage";
 import AbstractReportPage from "@/pages/admin/AbstractReportPage";
@@ -88,6 +89,7 @@ function App() {
             <Route path="cms" element={<CmsPage />} />
             <Route path="system" element={<SystemConfigPage />} />
             <Route path="backup" element={<BackupRestorePage />} />
+            <Route path="printer-setup" element={<WristbandPrinterSetupPage />} />
           </Route>
 
           <Route path="*" element={<Navigate to="/" replace />} />

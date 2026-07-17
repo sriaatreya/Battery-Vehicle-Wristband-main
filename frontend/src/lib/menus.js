@@ -25,6 +25,7 @@ export const MENUS = {
     { to: "/app/qr-verify", icon: QrCode, label: "QR Verification" },
     { to: "/app/print-queue", icon: Printer, label: "Wristband Printing" },
     { to: "/app/reprints", icon: RotateCcw, label: "Reprint Approval" },
+    { to: "/app/printer-setup", icon: Printer, label: "Wristband Printer Setup" },
     { to: "/app/stock", icon: Package, label: "Stock Management" },
     { to: "/app/dcr", icon: IndianRupee, label: "Cash Collection (DCR)" },
     { to: "/app/reports", icon: BarChart3, label: "Reports & Analytics" },
