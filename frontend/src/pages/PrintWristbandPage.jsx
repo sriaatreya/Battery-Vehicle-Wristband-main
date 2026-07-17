@@ -39,9 +39,16 @@ export default function PrintWristbandPage() {
     setBusy(true);
     try {
       await api.post(`/bookings/${b.id}/print`);
-      toast.success("Wristband issued. Opening print dialog…");
+      toast.success("Wristband issued. Sending to Zebra HC100…");
       await load();
-      setTimeout(() => window.print(), 400);
+      // Tag body so @page can pick the correct label dimensions
+      document.body.classList.remove("wb-print-small","wb-print-medium","wb-print-large","wb-print-xlarge");
+      document.body.classList.add(`wb-print-${size}`);
+      setTimeout(() => {
+        window.print();
+        // Cleanup class after the print job is queued
+        setTimeout(() => document.body.classList.remove(`wb-print-${size}`), 1000);
+      }, 400);
     } catch (e) { toast.error(e.response?.data?.detail || "Print failed"); }
     setBusy(false);
   };
@@ -126,18 +133,30 @@ export default function PrintWristbandPage() {
         <div className="p-6 bg-[#F5F1EA] rounded-lg no-print">
           <div className="bv-label-mini mb-2 text-center">
             Zebra HC100 Preview — {size}
-            {b.is_group && b.num_persons > 1 && <span className="ml-2">· {b.num_persons} wristbands (group)</span>}
+            {b.num_persons > 1 && <span className="ml-2">· {b.num_persons} wristbands will print</span>}
           </div>
-          <WristbandPreview data={data} size={size} />
+          <div className="flex flex-col items-center gap-3">
+            {(b.num_persons > 1
+              ? Array.from({ length: b.num_persons }).map((_, idx) => {
+                  const memberName = (b.member_names || [])[idx]
+                    || (idx === 0 ? (b.group_leader_name || b.devotee_name) : `${b.devotee_name || "Devotee"} · Member ${idx + 1}`);
+                  return { ...data, booking: { ...b, devotee_name: memberName, transaction_id: `${b.transaction_id}-${String(idx + 1).padStart(2, "0")}` }, serial: `${b.transaction_id}-${idx + 1}` };
+                })
+              : [data]
+            ).map((d, i) => (
+              <WristbandPreview key={i} data={d} size={size} />
+            ))}
+          </div>
         </div>
       </div>
 
-      {/* Print-only visible bands — N copies for group bookings */}
+      {/* Print-only visible bands — one wristband per devotee (num_persons), one per page for Zebra HC100 */}
       <div className="hidden print:block">
-        <div className="flex flex-col items-center gap-3 pt-8">
-          {(b.is_group && b.num_persons > 1
+        <div className="flex flex-col items-center wb-print-stack">
+          {(b.num_persons > 1
             ? Array.from({ length: b.num_persons }).map((_, idx) => {
-                const memberName = (b.member_names || [])[idx] || (idx === 0 ? (b.group_leader_name || b.devotee_name) : `${b.devotee_name} · Member ${idx + 1}`);
+                const memberName = (b.member_names || [])[idx]
+                  || (idx === 0 ? (b.group_leader_name || b.devotee_name) : `${b.devotee_name || "Devotee"} · Member ${idx + 1}`);
                 return { ...data, booking: { ...b, devotee_name: memberName, transaction_id: `${b.transaction_id}-${String(idx + 1).padStart(2, "0")}` }, serial: `${b.transaction_id}-${idx + 1}` };
               })
             : [data]

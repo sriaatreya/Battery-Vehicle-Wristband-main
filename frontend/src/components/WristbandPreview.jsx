@@ -1,4 +1,5 @@
 import React from "react";
+import { useBranding } from "@/context/BrandingContext";
 
 /**
  * Zebra HC100 wristband layout preview.
@@ -6,10 +7,13 @@ import React from "react";
  * We simulate by scaling the printable length (1cm ≈ 37.8px at 96 DPI).
  */
 export default function WristbandPreview({ data, size = "medium" }) {
+  const brand = useBranding();
   const sizeClass = { small: "wb-small", medium: "wb-medium", large: "wb-large", xlarge: "wb-xlarge" }[size] || "wb-medium";
   if (!data) return null;
   const b = data.booking;
   const qr = data.qr_png_base64;
+  const logoSize = brand.wristband_logo_size || 14;
+  const templeFontSize = brand.wristband_temple_name_size || 9;
 
   const journeyLabel = (b.journey_type || "").replace("_", " & ").toUpperCase();
 
@@ -19,8 +23,8 @@ export default function WristbandPreview({ data, size = "medium" }) {
       <div className="flex-1 flex items-stretch">
         <div className="flex-1 px-3 py-1.5 leading-tight flex flex-col justify-center border-r border-dashed border-gray-300">
           <div className="flex items-center gap-1.5">
-            <img src="/logo512.png" alt="" style={{ width: 14, height: 14, objectFit: "contain" }} />
-            <div className="text-[9px] uppercase tracking-widest text-gray-500">{data.temple_name}</div>
+            <img src={brand.logo_url || "/logo512.png"} alt="" style={{ width: logoSize, height: logoSize, objectFit: "contain" }} />
+            <div className="uppercase tracking-widest text-gray-500" style={{ fontSize: `${templeFontSize}px` }}>{data.temple_name || brand.temple_name}</div>
           </div>
           <div className="text-[13px] font-bold text-black mt-0.5 truncate">{b.devotee_name || "Devotee"}</div>
           <div className="text-[10px] text-gray-700 mt-0.5">

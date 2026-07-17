@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import api from "@/lib/api";
 import PageHeader from "@/components/PageHeader";
 import { toast } from "sonner";
-import { Download, Upload, HardDriveDownload, RefreshCcw, Server } from "lucide-react";
+import { Download, Upload, HardDriveDownload, RefreshCcw, Server, Database, FileCode } from "lucide-react";
 
 export default function BackupRestorePage() {
   const [busy, setBusy] = useState(false);
@@ -46,6 +46,23 @@ export default function BackupRestorePage() {
     setBusy(false);
   };
 
+  const downloadBinary = async (endpoint, ext, mime) => {
+    setBusy(true);
+    try {
+      const res = await api.get(endpoint, { responseType: "blob" });
+      const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+      const blob = new Blob([res.data], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `temple-erp-${stamp}.${ext}`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.success(`Downloaded temple-erp-${stamp}.${ext}`);
+    } catch (e) { toast.error(e.response?.data?.detail || "Export failed"); }
+    setBusy(false);
+  };
+
   const doRestore = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -82,12 +99,24 @@ export default function BackupRestorePage() {
         </div>
 
         <div className="bv-card p-5 space-y-3">
+          <div className="bv-label-mini flex items-center gap-1"><Database size={12}/> SQLite Database (.db)</div>
+          <p className="text-sm text-[var(--bv-ink-muted)]">Portable SQLite file — open in DB Browser for SQLite. Ideal for offline analytics or embedded reporting.</p>
+          <button data-testid="backup-sqlite-btn" onClick={() => downloadBinary("/system/export.db", "db", "application/octet-stream")} disabled={busy} className="bv-btn-primary w-full flex items-center justify-center gap-1"><Database size={14}/> Download .db</button>
+        </div>
+
+        <div className="bv-card p-5 space-y-3">
+          <div className="bv-label-mini flex items-center gap-1"><FileCode size={12}/> Azure SQL Dump (.sql)</div>
+          <p className="text-sm text-[var(--bv-ink-muted)]">T-SQL <code className="text-xs bg-[var(--bv-bg)] px-1 rounded">CREATE TABLE + INSERT</code> script. Import into <b>Azure SQL Server</b> via Azure Data Studio / SSMS.</p>
+          <button data-testid="backup-sql-btn" onClick={() => downloadBinary("/system/export.sql", "sql", "application/sql")} disabled={busy} className="bv-btn-primary w-full flex items-center justify-center gap-1"><FileCode size={14}/> Download .sql</button>
+        </div>
+
+        <div className="bv-card p-5 space-y-3">
           <div className="bv-label-mini flex items-center gap-1"><HardDriveDownload size={12}/> MongoDB Dump</div>
           <p className="text-sm text-[var(--bv-ink-muted)]">Runs <code className="text-xs bg-[var(--bv-bg)] px-1 rounded">mongodump</code> on the server. Files are saved to <code className="text-xs bg-[var(--bv-bg)] px-1 rounded">/app/backend/backups/&lt;stamp&gt;/</code>.</p>
           <button data-testid="backup-mongodump-btn" onClick={doMongodump} disabled={busy} className="bv-btn-outline w-full flex items-center justify-center gap-1"><Server size={14}/> Run mongodump</button>
         </div>
 
-        <div className="bv-card p-5 space-y-3">
+        <div className="bv-card p-5 space-y-3 lg:col-span-2">
           <div className="bv-label-mini flex items-center gap-1"><Upload size={12}/> Restore from JSON</div>
           <label className="flex items-center gap-2 text-xs">
             <input type="checkbox" checked={wipe} onChange={(e) => setWipe(e.target.checked)} data-testid="restore-wipe"/>

@@ -144,6 +144,39 @@ export default function BrandingPage() {
               <div className="text-[10px] text-[var(--bv-ink-muted)] mt-1">This is the exact text shown at the bottom of the public homepage. Type it fully as you want it to appear.</div>
             </Field>
           </div>
+
+          {/* Wristband typography */}
+          <div className="pt-4 mt-4 border-t border-[var(--bv-border)]">
+            <div className="bv-label-mini text-[var(--bv-primary)] mb-3">Printed Wristband · Logo & Text Size</div>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label={`Logo Size (${b.wristband_logo_size || 14}px)`}>
+                <input
+                  type="range" min="8" max="28" step="1"
+                  value={b.wristband_logo_size || 14}
+                  onChange={(e) => setB({...b, wristband_logo_size: parseInt(e.target.value, 10)})}
+                  className="w-full"
+                  data-testid="branding-wristband-logo-size"
+                />
+                <div className="flex items-center gap-2 mt-1">
+                  <input type="number" min="8" max="28" className="bv-input w-20 font-mono-erp" value={b.wristband_logo_size || 14} onChange={(e) => setB({...b, wristband_logo_size: parseInt(e.target.value, 10) || 14})}/>
+                  <span className="text-[10px] text-[var(--bv-ink-muted)]">px · shown top-left on wristband</span>
+                </div>
+              </Field>
+              <Field label={`Temple Name Size (${b.wristband_temple_name_size || 9}px)`}>
+                <input
+                  type="range" min="7" max="18" step="1"
+                  value={b.wristband_temple_name_size || 9}
+                  onChange={(e) => setB({...b, wristband_temple_name_size: parseInt(e.target.value, 10)})}
+                  className="w-full"
+                  data-testid="branding-wristband-temple-name-size"
+                />
+                <div className="flex items-center gap-2 mt-1">
+                  <input type="number" min="7" max="18" className="bv-input w-20 font-mono-erp" value={b.wristband_temple_name_size || 9} onChange={(e) => setB({...b, wristband_temple_name_size: parseInt(e.target.value, 10) || 9})}/>
+                  <span className="text-[10px] text-[var(--bv-ink-muted)]">px · SRI VENKATESWARA TEMPLE line</span>
+                </div>
+              </Field>
+            </div>
+          </div>
         </div>
 
         <div className="bv-card p-5 space-y-3">

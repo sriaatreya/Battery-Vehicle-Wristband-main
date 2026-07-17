@@ -1,0 +1,34 @@
+{
+  "summary": "Iteration 12 verification — Wristband ERP: one-tag-per-devotee, Zebra HC100 CSS @page, SuperAdmin wristband size controls, SQL/SQLite export. All 7 backend pytest cases + all frontend acceptance criteria PASSED.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "verifications_passed": [
+    "GET /api/branding returns wristband_logo_size=14 and wristband_temple_name_size=9 as ints",
+    "PUT /api/branding persists {20,12}; GET reflects update; restored to defaults after test",
+    "GET /api/system/export.sql as super_admin: 200, Content-Type application/sql, Content-Disposition attachment filename=temple_erp_*.sql, body starts with '-- Battery Vehicle Wristband ERP', contains 'CREATE TABLE dbo.users' and 'INSERT INTO dbo.users'",
+    "GET /api/system/export.db as super_admin: 200, application/octet-stream, valid SQLite header, tables users/bookings/counters present, users has >=6 rows",
+    "admin.ops@temple.gov.in receives 403 on both /system/export.sql and /system/export.db",
+    "counter1@temple.gov.in receives 403 on /system/export.sql",
+    "Branding page: 'PRINTED WRISTBAND · LOGO & TEXT SIZE' block visible; both range sliders + number inputs with test-ids branding-wristband-logo-size and branding-wristband-temple-name-size render (defaults 14 / 9)",
+    "Backup page: 'SQLite Database (.db)' and 'Azure SQL Dump (.sql)' cards present with test-ids backup-sqlite-btn and backup-sql-btn; clicking each triggers browser download (temple-erp-*.sql and temple-erp-*.db observed)",
+    "PrintWristbandPage for 2-pax paid booking BV20260000021 shows on-screen preview strip label 'ZEBRA HC100 PREVIEW — MEDIUM · 2 WRISTBANDS WILL PRINT' with 2 WristbandPreview cards ('VIP Devotee' and 'VIP Devotee · Member 2') and wb-print-stack wrapper present",
+    "/app/frontend/src/index.css contains @media print rules with .bv-wristband { page-break-after: always; break-after: page } (line 217-223), .bv-wristband:last-child { page-break-after: auto }, .wb-print-stack padding/margin/gap 0 !important, @page { size: 18.7cm 2.54cm; margin: 0 } and per-size body.wb-print-{small,medium,large,xlarge} @page overrides"
+  ],
+  "test_report_links": [
+    "/app/backend/tests/test_iteration12.py",
+    "/app/test_reports/pytest/iter12.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "Backend export endpoints correctly gated to super_admin only; SQLite generation uses sqlite3 stdlib — good.",
+    "WristbandPreview inline styles from brand context — good separation. Confirm the /api/branding wristband_logo_size numeric bounds are validated on the backend (Pydantic min/max) to prevent absurd values like 500px."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration12.py"],
+  "success_rate": {"backend": "100% (7/7)", "frontend": "100%"},
+  "test_credentials": "admin@temple.gov.in/admin123 (super), admin.ops@temple.gov.in/admin123 (admin), counter1@temple.gov.in/counter123 (counter) — all worked",
+  "seed_data_creation": "None — reused existing paid multi-pax booking BV20260000021 (num_persons=2, status=printed). Branding fields restored to defaults (14/9) after test.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Iteration 12 fully green. Backend regression suite at /app/backend/tests/test_iteration12.py (run with -o addopts='' to bypass -n xdist requirement). Preview URL: https://devotee-qr-portal.preview.emergentagent.com. Print @page behaviour cannot be introspected via Playwright browser dialog; validated via CSS source read + on-screen preview label.",
+  "rca of the issue": "N/A — no issues found."
+}

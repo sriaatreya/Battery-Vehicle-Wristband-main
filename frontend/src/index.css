@@ -208,10 +208,34 @@ body {
 
 @media print {
     .no-print { display: none !important; }
-    body { background: white !important; }
+    body { background: white !important; margin: 0 !important; padding: 0 !important; }
     .bv-page { padding: 0 !important; }
-    .bv-wristband { page-break-inside: avoid; }
     .a4-report { padding: 0 !important; }
+
+    /* Zebra HC100 — one wristband per page. Each label is a separate media eject. */
+    .wb-print-stack { padding: 0 !important; margin: 0 !important; gap: 0 !important; }
+    .bv-wristband {
+        page-break-inside: avoid;
+        break-inside: avoid;
+        page-break-after: always;
+        break-after: page;
+        margin: 0 !important;
+    }
+    .bv-wristband:last-child {
+        page-break-after: auto;
+        break-after: auto;
+    }
+    /* Match Zebra HC100 label media dimensions per selected wristband size. */
+    /* Default (medium). Overridden by size-specific @page rules if the printer honours them. */
+    @page { size: 18.7cm 2.54cm; margin: 0; }
+}
+
+/* Per-size @page media overrides. Zebra HC100 short-side is 1" (25.4mm) high. */
+@media print {
+    body.wb-print-small  @page { size: 17.1cm 2.54cm; margin: 0; }
+    body.wb-print-medium @page { size: 18.7cm 2.54cm; margin: 0; }
+    body.wb-print-large  @page { size: 21.3cm 2.54cm; margin: 0; }
+    body.wb-print-xlarge @page { size: 24.1cm 2.54cm; margin: 0; }
 }
 
 /* Print sizes for Zebra HC100 approx (1 inch = 96 CSS px) */

@@ -17,6 +17,8 @@ const DEFAULTS = {
   hero_subtitle: "Skip the queue with QR-verified wristband tickets. Instant WhatsApp confirmation, secure Aadhaar-verified booking, and dedicated counters for VIPs & Protocol.",
   footer_description: "Official Battery Vehicle booking portal. Enterprise ERP + CMS by Temple Administration.",
   footer_copyright: "© 2026 Shri Mata Vaishno Devi Shrine Board · Battery Vehicle Wristband ERP",
+  wristband_logo_size: 14,
+  wristband_temple_name_size: 9,
 };
 
 export function BrandingProvider({ children }) {

@@ -1066,6 +1066,152 @@ async def list_backups(current: dict = Depends(require_roles("super_admin"))):
     return sorted([{"name": p.name, "path": str(p)} for p in base.iterdir() if p.is_dir()], key=lambda x: x["name"], reverse=True)
 
 
+# ------------ SQL / SQLite export ------------
+async def _collect_export_data() -> dict:
+    out = {}
+    for c in BACKUP_COLLECTIONS:
+        items = await db[c].find({}, {"_id": 0}).to_list(100000)
+        out[c] = items
+    return out
+
+
+def _sql_escape(v):
+    """Escape a Python value to a SQL literal (dialect-neutral for SQLite / Azure SQL Server)."""
+    import json as _json
+    if v is None:
+        return "NULL"
+    if isinstance(v, bool):
+        return "1" if v else "0"
+    if isinstance(v, (int, float)):
+        return str(v)
+    if isinstance(v, (dict, list)):
+        v = _json.dumps(v, ensure_ascii=False)
+    s = str(v).replace("'", "''")
+    return f"N'{s}'"
+
+
+def _sql_column_type(sample_val):
+    """Infer a column type from a sample value. Uses NVARCHAR(MAX) for strings (Azure SQL compatible)."""
+    if isinstance(sample_val, bool):
+        return "BIT"
+    if isinstance(sample_val, int):
+        return "BIGINT"
+    if isinstance(sample_val, float):
+        return "FLOAT"
+    return "NVARCHAR(MAX)"
+
+
+def _build_sql_dump(all_data: dict) -> str:
+    """Generate a CREATE TABLE + INSERT script compatible with Azure SQL Server (T-SQL)."""
+    import json as _json
+    parts = [
+        "-- Battery Vehicle Wristband ERP — SQL dump (Azure SQL Server / T-SQL)",
+        f"-- Generated: {now_iso()}",
+        "-- Restore hint: run each block in Azure Data Studio / SSMS against a fresh database.",
+        "",
+    ]
+    for coll_name, rows in all_data.items():
+        # Collect union of keys across all rows so schema is consistent.
+        keys = []
+        seen = set()
+        samples = {}
+        for row in rows:
+            for k, v in row.items():
+                if k not in seen:
+                    seen.add(k); keys.append(k); samples[k] = v
+                elif samples.get(k) is None and v is not None:
+                    samples[k] = v
+        if not keys:
+            keys = ["id"]; samples = {"id": ""}
+
+        col_defs = ", ".join(f"[{k}] {_sql_column_type(samples.get(k))}" for k in keys)
+        parts.append(f"IF OBJECT_ID('dbo.{coll_name}', 'U') IS NOT NULL DROP TABLE dbo.{coll_name};")
+        parts.append(f"CREATE TABLE dbo.{coll_name} ({col_defs});")
+
+        for row in rows:
+            cols = ", ".join(f"[{k}]" for k in keys)
+            vals = ", ".join(_sql_escape(row.get(k)) for k in keys)
+            parts.append(f"INSERT INTO dbo.{coll_name} ({cols}) VALUES ({vals});")
+        parts.append("GO")
+        parts.append("")
+    return "\n".join(parts)
+
+
+def _build_sqlite_db(all_data: dict) -> bytes:
+    """Generate a portable SQLite database file (bytes) — openable in DB Browser for SQLite."""
+    import sqlite3, tempfile, json as _json
+    tmp = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
+    tmp_path = tmp.name
+    tmp.close()
+    try:
+        con = sqlite3.connect(tmp_path)
+        cur = con.cursor()
+        for coll_name, rows in all_data.items():
+            keys = []
+            seen = set()
+            for row in rows:
+                for k in row.keys():
+                    if k not in seen:
+                        seen.add(k); keys.append(k)
+            if not keys:
+                keys = ["id"]
+            col_defs = ", ".join(f'"{k}" TEXT' for k in keys)
+            cur.execute(f'DROP TABLE IF EXISTS "{coll_name}"')
+            cur.execute(f'CREATE TABLE "{coll_name}" ({col_defs})')
+            for row in rows:
+                vals = []
+                for k in keys:
+                    v = row.get(k)
+                    if v is None:
+                        vals.append(None)
+                    elif isinstance(v, (dict, list)):
+                        vals.append(_json.dumps(v, ensure_ascii=False))
+                    elif isinstance(v, bool):
+                        vals.append("1" if v else "0")
+                    else:
+                        vals.append(str(v))
+                placeholders = ",".join("?" for _ in keys)
+                col_ident = ",".join(f'"{k}"' for k in keys)
+                cur.execute(f'INSERT INTO "{coll_name}" ({col_ident}) VALUES ({placeholders})', vals)
+        con.commit()
+        con.close()
+        with open(tmp_path, "rb") as f:
+            return f.read()
+    finally:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+
+
+@api.get("/system/export.sql")
+async def export_sql_dump(current: dict = Depends(require_roles("super_admin"))):
+    """Download an Azure SQL Server-compatible .sql dump of all business data."""
+    all_data = await _collect_export_data()
+    sql_text = _build_sql_dump(all_data)
+    await audit(current, "export_sql", "system", "", {"tables": len(all_data)})
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    return Response(
+        content=sql_text,
+        media_type="application/sql",
+        headers={"Content-Disposition": f'attachment; filename="temple_erp_{stamp}.sql"'},
+    )
+
+
+@api.get("/system/export.db")
+async def export_sqlite_db(current: dict = Depends(require_roles("super_admin"))):
+    """Download a portable SQLite (.db) snapshot of all business data."""
+    all_data = await _collect_export_data()
+    blob = _build_sqlite_db(all_data)
+    await audit(current, "export_sqlite", "system", "", {"tables": len(all_data), "bytes": len(blob)})
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    return Response(
+        content=blob,
+        media_type="application/octet-stream",
+        headers={"Content-Disposition": f'attachment; filename="temple_erp_{stamp}.db"'},
+    )
+
+
 @api.get("/dcr/detail")
 async def dcr_detail(
     counter_id: str,
@@ -1192,6 +1338,8 @@ class BrandingUpdate(BaseModel):
     hero_subtitle: Optional[str] = None
     footer_description: Optional[str] = None
     footer_copyright: Optional[str] = None
+    wristband_logo_size: Optional[int] = None
+    wristband_temple_name_size: Optional[int] = None
 
 
 @api.get("/branding")
@@ -1210,6 +1358,8 @@ async def get_branding():
         "hero_subtitle": doc.get("hero_subtitle") or "Skip the queue with QR-verified wristband tickets. Instant WhatsApp confirmation, secure Aadhaar-verified booking, and dedicated counters for VIPs & Protocol.",
         "footer_description": doc.get("footer_description") or "Official Battery Vehicle booking portal. Enterprise ERP + CMS by Temple Administration.",
         "footer_copyright": doc.get("footer_copyright") or f"© {datetime.now(timezone.utc).year} Shri Mata Vaishno Devi Shrine Board · Battery Vehicle Wristband ERP",
+        "wristband_logo_size": int(doc.get("wristband_logo_size") or 14),
+        "wristband_temple_name_size": int(doc.get("wristband_temple_name_size") or 9),
     }
 
 
