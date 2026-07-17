@@ -127,6 +127,8 @@ async def get_current_user(request: Request) -> dict:
     if not user:
         raise HTTPException(status_code=401, detail="User not found")
     user["role"] = role
+    if role != "devotee":
+        user.setdefault("permissions", None)
     return user
 
 

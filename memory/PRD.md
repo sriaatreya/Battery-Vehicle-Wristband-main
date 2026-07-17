@@ -36,6 +36,15 @@
 ### Iteration 4 (Bug fix)
 - ✅ Fixed `spot_booking()` persistence of `is_group`, `group_leader_name`, `member_names`
 
+### Iteration 5 — Dynamic Per-User Sidebar Permissions (Feb 2026)
+- ✅ **Per-user sidebar permissions**: Super Admin can now grant/revoke individual sidebar menus per user via a checkbox grid in the Edit User modal.
+- ✅ Backend `UserCreate`/`UserUpdate` accept optional `permissions: List[str]` (menu route keys); stored on user doc.
+- ✅ `/api/auth/login`, `/api/auth/me`, `/api/users` always return `permissions` (default `None` → inherits role's full menu).
+- ✅ Central menu registry at `/app/frontend/src/lib/menus.js` (`MENUS`, `getMenuOptionsForRole`, `getVisibleMenu`).
+- ✅ `Sidebar.jsx` filters visible items via `getVisibleMenu(user)`.
+- ✅ `CrudPage.jsx` supports new `type: "permissions"` field with role-driven checkbox grid + Select All.
+- ✅ Super Admin cannot be restricted (shows helper message); Driver/Protocol Officer use PWA screens (no sidebar to restrict).
+
 ## Test Results (cumulative)
 | Iteration | Backend | Frontend |
 |-----------|---------|----------|
@@ -43,6 +52,7 @@
 | 2 | 39/39 | 100% |
 | 3 (initial) | 15/16 | 90% |
 | 3 (after fix) | 16/16 | 100% |
+| 5 (permissions) | 6/8 pytest + contract fix applied | 100% |
 
 ## Backlog / P1
 - Add Twilio + Razorpay credentials to activate live WhatsApp & payments

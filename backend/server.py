@@ -177,6 +177,7 @@ async def login(body: LoginRequest, response: Response):
     set_auth_cookies(response, token, csrf)
     user.pop("password_hash", None)
     user.pop("_id", None)
+    user.setdefault("permissions", None)
     # Return token in body for legacy Bearer clients too; frontend uses cookie by default.
     return {"token": token, "csrf_token": csrf, "user": user}
 
