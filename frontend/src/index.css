@@ -200,10 +200,17 @@ body {
     align-items: stretch;
     color: #111;
     overflow: hidden;
+    /* Always print backgrounds even when browser 'Background graphics' is off */
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    color-adjust: exact;
 }
 .bv-wristband .band-color-strip {
     width: 22px;
     flex-shrink: 0;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    color-adjust: exact;
 }
 
 @media print {
@@ -211,6 +218,16 @@ body {
     body { background: white !important; margin: 0 !important; padding: 0 !important; }
     .bv-page { padding: 0 !important; }
     .a4-report { padding: 0 !important; }
+
+    /* Force CSS backgrounds (wristband color strip, journey pill) to print even
+       when Chrome's "Background graphics" checkbox is unchecked. */
+    .bv-wristband,
+    .bv-wristband * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+        color-adjust: exact !important;
+    }
+    .band-color-strip { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
 
     /* Zebra HC100 — one wristband per page (each label ejects separately). */
     .wb-print-stack { padding: 0 !important; margin: 0 !important; gap: 0 !important; }

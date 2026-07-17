@@ -1,0 +1,28 @@
+{
+  "summary": "Iteration 14 CSS-only fix verified. Print-color-adjust: exact is properly applied to .bv-wristband and .band-color-strip both outside and inside @media print. Verified in real browser using page.evaluate() under normal AND print media emulation — color strip retains width 22px and rgb(255,209,102) with printColorAdjust=exact. Print-emulated screenshot shows yellow color strips clearly visible on all 4 wristbands (2 pax × 2 bands) for paid multi-pax booking BV20260000021. Regression items (iteration 13) still hold.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "Non-blocking: console shows a React hydration warning about <span> inside <option> in CounterDashboardPage line 62 (dev-only x-source wrapper artifact). Not related to this iteration."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a (not tested)", "frontend": "100%"},
+  "test_credentials": "counter1@temple.gov.in / counter123 (worked)",
+  "seed_data_creation": "None. Used existing paid multi-pax booking BV20260000021 (2 pax, VIP, wristband_color=#FFD166).",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Print route is /app/print/:bid (NOT /print/:bid — that redirects to landing). BV20260000021 is a paid VIP 2-pax booking rendering 4 wristbands. Grep of /app/frontend/src/index.css shows 7 occurrences of print-color-adjust (rules 195-213 outside @media print, 224-230 inside @media print).",
+  "verification_details": {
+    "css_grep_occurrences": 7,
+    "normal_media_computed_style": {"width": "22px", "backgroundColor": "rgb(255, 209, 102)", "printColorAdjust": "exact", "webkitPrintColorAdjust": "exact"},
+    "print_media_computed_style": {"width": "22px", "backgroundColor": "rgb(255, 209, 102)", "printColorAdjust": "exact", "webkitPrintColorAdjust": "exact"},
+    "bv_wristband_print_computed": {"printColorAdjust": "exact", "webkitPrintColorAdjust": "exact"},
+    "regression_iteration_13": {"printWristband_export": true, "printA4_export": true, "wristband_logo_size_field_ge_le": "ge=8,le=28", "wristband_temple_name_size_field_ge_le": "ge=7,le=18"}
+  }
+}
