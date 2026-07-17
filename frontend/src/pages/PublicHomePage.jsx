@@ -29,7 +29,8 @@ export default function PublicHomePage() {
           alt=""
           onError={(e) => { e.currentTarget.style.display = "none"; }}
         />
-        <div className="absolute inset-0 bg-gradient-to-br from-[#0b1f19]/85 via-[#1a0f0f]/55 to-[#D03D29]/40"/>
+        <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-black/45 to-black/80"/>
+        <div className="absolute inset-0 bg-gradient-to-r from-black/40 via-transparent to-transparent"/>
         <div className="relative z-10 max-w-6xl mx-auto px-6 py-16 grid grid-cols-1 md:grid-cols-2 gap-10 items-center w-full">
           <div className="text-white">
             <div className="flex items-center gap-4 mb-4">

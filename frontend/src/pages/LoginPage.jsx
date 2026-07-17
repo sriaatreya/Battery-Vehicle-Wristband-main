@@ -43,9 +43,9 @@ export default function LoginPage() {
           className="absolute inset-0 w-full h-full object-cover object-center"
           onError={(e) => { e.currentTarget.style.display = "none"; }}
         />
-        {/* Warmer, lighter overlay so the temple photo remains clearly visible */}
-        <div className="absolute inset-0 bg-gradient-to-br from-[#0b1f19]/85 via-[#1a0f0f]/45 to-[#D03D29]/25" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,transparent_0%,#000_95%)] opacity-70" />
+        {/* Subtle dark-only overlay — keeps the temple photo in natural colours */}
+        <div className="absolute inset-0 bg-gradient-to-b from-black/25 via-black/40 to-black/75" />
+        <div className="absolute inset-0 bg-gradient-to-tr from-black/50 via-transparent to-transparent" />
 
         <div className="relative z-10 p-10 xl:p-16 flex flex-col justify-between text-white w-full">
           {/* Top — Temple Name UP, Tagline DOWN */}
@@ -100,7 +100,7 @@ export default function LoginPage() {
             className="absolute inset-0 w-full h-full object-cover object-center"
             onError={(e) => { e.currentTarget.style.display = "none"; }}
           />
-          <div className="absolute inset-0 bg-gradient-to-b from-[#0b1f19]/90 via-[#0F1310]/85 to-[#0F1310]/95"/>
+          <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/70 to-black/95"/>
         </div>
 
         <div className="relative w-full max-w-md bv-fade-up">
