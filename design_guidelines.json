@@ -1,0 +1,101 @@
+{
+  "project_context": "Enterprise ERP + CMS + PWA for Temple Administration (Battery Vehicle Wristband Management)",
+  "theme_strategy": "Light mode preferred for enterprise data density and operational clarity, with structured dark mode support. Avoid generic SaaS purple gradients.",
+  "typography": {
+    "primary_heading_font": "Cormorant Garamond",
+    "erp_heading_font": "Cabinet Grotesk",
+    "body_font": "IBM Plex Sans",
+    "mono_font": "JetBrains Mono",
+    "hierarchy": {
+      "h1": "text-4xl sm:text-5xl lg:text-6xl tracking-tight leading-none",
+      "h2": "text-2xl sm:text-3xl lg:text-4xl tracking-tight",
+      "h3": "text-xl sm:text-2xl",
+      "body": "text-sm sm:text-base leading-relaxed",
+      "labels": "text-xs tracking-[0.2em] uppercase font-semibold"
+    },
+    "instructions": "Use Cormorant Garamond for CMS/Public pages to evoke heritage and devotion. Use Cabinet Grotesk for ERP dashboards to provide sharp, modern authority. Body text must be IBM Plex Sans for maximum tabular data legibility."
+  },
+  "colors": {
+    "archetype": "Organic & Earthy + Swiss Brutalist Data Density",
+    "palette": {
+      "brand_primary": "#D03D29", 
+      "brand_secondary": "#1B4332",
+      "background_light": "#FBF9F6",
+      "surface_light": "#FFFFFF",
+      "text_main": "#1A1A1A",
+      "text_muted": "#5C5C5C",
+      "border": "#E5E0D8"
+    },
+    "wristband_color_codes": {
+      "Green_Up": "#2D6A4F",
+      "Blue_Down": "#0077B6",
+      "Orange_UpDown": "#F4A261",
+      "Red_Protocol": "#D00000",
+      "Yellow_VIP": "#FFD166",
+      "White_Staff": "#F8F9FA",
+      "Purple_Emergency": "#7209B7"
+    },
+    "rules": "Color is function. Do not use random gradients. Backgrounds should be Warm Sand/Bone White to evoke temple calmness, combined with high-contrast text for ERP usability. Wristband colors must be visually distinct and pass WCAG AA contrast for text overlays."
+  },
+  "visual_enhancers": {
+    "shadows": "Ambient + Direct layered shadows. Example: `shadow-[0_2px_8px_rgba(0,0,0,0.04),0_8px_24px_rgba(0,0,0,0.04)]`.",
+    "borders": "Crisp 1px borders using `border-[#E5E0D8]`.",
+    "glassmorphism": "For sticky mobile PWA navs: `backdrop-blur-xl bg-white/80 border-b border-black/5`. No muddy gray transparency.",
+    "status_pills": "Use soft background tints with high-contrast dot indicators or text for booking/wristband statuses."
+  },
+  "grids_and_layouts": {
+    "erp_dashboard": "ChatGPT-style collapsible sidebar (`w-16` collapsed, `w-64` expanded). Main content uses dense padding `p-6` or `p-8`. Tables should use tight density grids (`gap-4`, `py-2`).",
+    "cms_public": "Bento Grid protocol (Tetris mode) for Homepage, Announcements, and Gallery. Wide gaps (`gap-8` to `gap-12`), bold asymmetrical spans.",
+    "mobile_pwa": "Max-width wrapper (`max-w-md mx-auto`) for Devotee and Driver QR scanning views when viewed on desktop, to simulate mobile aspect ratio. Bottom navigation for key actions."
+  },
+  "components": {
+    "forms_and_inputs": "Use Shadcn customized components. Inputs should have `h-10` or `h-12`, slightly rounded (`rounded-md`), subtle focus rings `focus:ring-brand_primary`.",
+    "data_tables": "Dense. Avoid oversized padding. Use `py-2 px-3` for cells. Must include hover states (`hover:bg-black/5`) for rows.",
+    "wristband_preview": "Must use exact proportional scaling based on Zebra HC100 physical sizes. Small: 17.1cm, Medium: 18.7cm, Large: 21.3cm, X-Large: 24.1cm. Represent using CSS `aspect-ratio` or inline styles converting cm to px accurately in the preview container.",
+    "qr_scanner": "PWA overlay with a centralized cutout. Background must be `bg-black/70`.",
+    "toast_notifications": "Use `sonner` located at `/app/frontend/src/components/ui/sonner.js`. Top-right for ERP, Top-center for PWA."
+  },
+  "motion": {
+    "hover_states": "Buttons must subtly lift (`-translate-y-[1px]`) and darken.",
+    "page_transitions": "Staggered fade-ins (`framer-motion`) for table rows and bento grid cards. Minimal motion in PWA to ensure speed.",
+    "accordion": "Use tailwind-animate for FAQ and Sidebar menus (`animate-accordion-down`, `animate-accordion-up`)."
+  },
+  "accessibility": {
+    "contrast": "All text must pass APCA/WCAG standards. Do NOT use pure transparent backgrounds under text.",
+    "focus": "All interactive elements must have `focus-visible:ring-2`.",
+    "testing": "All interactive and key informational elements MUST include a `data-testid` attribute (e.g., `data-testid=\"print-wristband-button\"`)."
+  },
+  "image_urls": [
+    {
+      "url": "https://images.pexels.com/photos/22890480/pexels-photo-22890480.jpeg",
+      "category": "hero_background_cms",
+      "description": "Intricately carved gopuram of Nanjanagudu Temple, showcasing traditional Hindu architecture. Use for CMS Homepage Hero."
+    },
+    {
+      "url": "https://images.unsplash.com/photo-1561251224-e393160cd769",
+      "category": "battery_vehicle",
+      "description": "Electric cart on the road. Use for Vehicle Management placeholder or CMS Booking illustration."
+    },
+    {
+      "url": "https://images.unsplash.com/photo-1630764883473-e8c2056f0589",
+      "category": "spiritual_devotion",
+      "description": "Fire in brown woven basket/Aarti. Use for Devotee PWA login background or CMS."
+    },
+    {
+      "url": "https://images.unsplash.com/photo-1687757660344-f2fb8c5dca36",
+      "category": "wristband_reference",
+      "description": "Person holding a wristband. Use for Counter Operator Dashboard or Wristband Printing Setup placeholder."
+    }
+  ],
+  "universal_guidelines_for_main_agent": [
+    "CRITICAL: Do not use HTML-based components for advanced user interactions. Use Shadcn components for Select, Dialog, Calendar, etc.",
+    "CRITICAL: Add `data-testid` to EVERY interactive element (buttons, forms, links) and key informational node. Use kebab-case and role-based naming (e.g., `data-testid='devotee-login-submit'`).",
+    "CRITICAL: DO NOT use complete `transparent` background in header, overlays, or any surface that has content under it.",
+    "CRITICAL: Use pure `.js` and `.jsx` extensions. Do not use `.tsx`.",
+    "Do not apply `transition: all`. Target specific properties like `transition-colors`, `transition-transform`.",
+    "Do not center-align app wrappers globally. Preserve natural left-aligned reading flow.",
+    "For the Zebra HC100 print preview, implement precise container dimensions and use barcode/QR generator libraries for accurate visualization.",
+    "Design distinctly enterprise-grade. Avoid generic 'AI slop' purple and excessive gradients. Use the defined Earthy/Swiss Brutalist archetype.",
+    "Use Phosphor Icons or Lucide React (already installed) for dense developer/ERP navigation."
+  ]
+}
