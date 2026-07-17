@@ -36,7 +36,16 @@
 ### Iteration 4 (Bug fix)
 - ✅ Fixed `spot_booking()` persistence of `is_group`, `group_leader_name`, `member_names`
 
-### Iteration 5 — Dynamic Per-User Sidebar Permissions (Feb 2026)
+### Iteration 12 — SQL Export + One-Tag-Per-Devotee + Zebra HC100 One-Per-Page + Wristband Size Controls (Feb 2026)
+- ✅ **SQL exports**: New Super Admin endpoints `GET /api/system/export.sql` (Azure SQL Server T-SQL dump) and `GET /api/system/export.db` (portable SQLite). Download cards added to Backup & Restore page.
+- ✅ **One-tag-per-devotee**: Any booking with N pax now prints N wristbands (removed the `is_group` gate). On-screen preview shows all N wristbands so the operator can verify member names before printing.
+- ✅ **Zebra HC100 one-per-page**: `@media print` CSS now applies `page-break-after: always` on each `.bv-wristband`, `wb-print-stack` wrapper strips gap/padding, and `@page { size: 18.7cm 2.54cm; margin: 0 }` matches the HC100 label media. Body class `wb-print-{size}` switches @page dimensions for small/medium/large/xlarge.
+- ✅ **Wristband typography controls**: Super Admin can adjust on-wristband logo size (8-28px) and temple-name font size (7-18px) via sliders on the Branding page. Values live-preview on the wristband immediately.
+
+## Test Results
+| Iteration | Backend | Frontend |
+|-----------|---------|----------|
+| 12 (this) | 7/7 | 100% |
 - ✅ **Per-user sidebar permissions**: Super Admin can now grant/revoke individual sidebar menus per user via a checkbox grid in the Edit User modal.
 - ✅ Backend `UserCreate`/`UserUpdate` accept optional `permissions: List[str]` (menu route keys); stored on user doc.
 - ✅ `/api/auth/login`, `/api/auth/me`, `/api/users` always return `permissions` (default `None` → inherits role's full menu).
