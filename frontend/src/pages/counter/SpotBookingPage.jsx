@@ -166,13 +166,15 @@ export default function SpotBookingPage() {
 
         {groupMode && (
           <div className="md:col-span-2">
-            <label className="bv-label-mini block mb-2">Member Names (optional — first row is the leader)</label>
+            <label className="bv-label-mini block mb-2">
+              Member Names (optional — leader name is above; enter individual member names for each of the {form.num_persons} wristbands)
+            </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-64 overflow-y-auto p-1">
               {memberNames.map((n, i) => (
                 <input
                   key={i}
                   className="bv-input"
-                  placeholder={i === 0 ? "Leader" : `Member ${i + 1}`}
+                  placeholder={`Member ${i + 1}`}
                   value={n}
                   onChange={(e) => setMember(i, e.target.value)}
                   data-testid={`spot-member-${i}`}

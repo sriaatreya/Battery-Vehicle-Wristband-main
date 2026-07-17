@@ -472,6 +472,9 @@ async def spot_booking(body: SpotBookingCreate, current: dict = Depends(require_
         "down_verified_at": None,
         "reprint_count": 0,
         "cancelled": False,
+        "is_group": bool(body.is_group or (body.num_persons > 1 and body.member_names)),
+        "group_leader_name": body.group_leader_name or body.devotee_name,
+        "member_names": body.member_names or [],
         "created_by": current["id"],
         "created_at": now_iso(),
     }
