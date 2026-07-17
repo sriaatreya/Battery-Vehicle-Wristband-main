@@ -30,6 +30,7 @@ const MENUS = {
     { to: "/app/stock", icon: Package, label: "Stock Management" },
     { to: "/app/dcr", icon: IndianRupee, label: "Cash Collection (DCR)" },
     { to: "/app/reports", icon: BarChart3, label: "Reports & Analytics" },
+    { to: "/app/abstract", icon: BarChart3, label: "Abstract Report" },
     { to: "/app/notifications", icon: Bell, label: "Notifications" },
     { to: "/app/whatsapp", icon: MessageCircle, label: "WhatsApp Center" },
     { to: "/app/cms", icon: FileText, label: "CMS" },
@@ -43,6 +44,7 @@ const MENUS = {
     { to: "/app/protocol", icon: ShieldCheck, label: "Approvals" },
     { to: "/app/reprints", icon: RotateCcw, label: "Reprint Approval" },
     { to: "/app/reports", icon: BarChart3, label: "Reports" },
+    { to: "/app/abstract", icon: BarChart3, label: "Abstract" },
     { to: "/app/whatsapp", icon: MessageCircle, label: "WhatsApp Center" },
     { to: "/app/cms", icon: FileText, label: "CMS" },
   ],
@@ -71,7 +73,7 @@ export default function Sidebar({ collapsed, setCollapsed }) {
   return (
     <aside
       data-testid="app-sidebar"
-      className={`bv-sidebar h-screen sticky top-0 flex flex-col transition-[width] duration-200 ${collapsed ? "w-16" : "w-64"}`}
+      className={`bv-sidebar h-screen sticky top-0 flex flex-col transition-[width] duration-200 no-print ${collapsed ? "w-16" : "w-64"}`}
     >
       <div className="px-4 py-4 border-b border-white/5 flex items-center justify-between">
         {!collapsed ? (

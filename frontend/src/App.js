@@ -16,6 +16,8 @@ import ReportsPage from "@/pages/admin/ReportsPage";
 import { StockPage, DCRPage } from "@/pages/admin/StockDcrPages";
 import { WhatsAppPage, NotificationsPage, AuditLogsPage, SystemConfigPage } from "@/pages/admin/SystemPages";
 import BackupRestorePage from "@/pages/admin/BackupRestorePage";
+import DcrPrintPage from "@/pages/admin/DcrPrintPage";
+import AbstractReportPage from "@/pages/admin/AbstractReportPage";
 import CmsPage from "@/pages/admin/CmsPage";
 import QrVerifyPage from "@/pages/admin/QrVerifyPage";
 import PrintWristbandPage from "@/pages/PrintWristbandPage";
@@ -71,6 +73,8 @@ function App() {
             <Route path="reports" element={<ReportsPage />} />
             <Route path="stock" element={<StockPage />} />
             <Route path="dcr" element={<DCRPage />} />
+            <Route path="dcr/print" element={<DcrPrintPage />} />
+            <Route path="abstract" element={<AbstractReportPage />} />
             <Route path="qr-verify" element={<QrVerifyPage />} />
             <Route path="whatsapp" element={<WhatsAppPage />} />
             <Route path="notifications" element={<NotificationsPage />} />

@@ -1004,6 +1004,116 @@ async def list_backups(current: dict = Depends(require_roles("super_admin"))):
     return sorted([{"name": p.name, "path": str(p)} for p in base.iterdir() if p.is_dir()], key=lambda x: x["name"], reverse=True)
 
 
+@api.get("/dcr/detail")
+async def dcr_detail(
+    counter_id: str,
+    date: Optional[str] = None,
+    shift_id: Optional[str] = None,
+    current: dict = Depends(require_roles(*ALL_STAFF_ROLES)),
+):
+    """Line-item detail for the DCR PDF — one row per paid booking + operator/shift/counter metadata."""
+    query_date = date or datetime.now(timezone.utc).date().isoformat()
+    q = {"counter_id": counter_id, "payment_status": "paid", "cancelled": {"$ne": True}}
+    q["$or"] = [{"created_at": {"$regex": f"^{query_date}"}}, {"journey_date": query_date}]
+    items = await db.bookings.find(q, {"_id": 0}).sort("created_at", 1).to_list(2000)
+
+    counter = await db.counters.find_one({"id": counter_id}, {"_id": 0}) or {}
+    shift = await db.shifts.find_one({"id": shift_id}, {"_id": 0}) if shift_id else None
+    computed = await compute_dcr(counter_id=counter_id, date=query_date, shift_id=shift_id, current=current)
+
+    return {
+        "computed": computed,
+        "counter": counter,
+        "shift": shift,
+        "cashier": {"name": current.get("name"), "email": current.get("email"), "phone": current.get("phone")},
+        "date": query_date,
+        "temple_name": TEMPLE_NAME,
+        "generated_at": now_iso(),
+        "bookings": items,
+    }
+
+
+# ============================================================
+# ABSTRACT REPORT (by journey type, date range)
+# ============================================================
+@api.get("/reports/abstract")
+async def abstract_report(
+    date_from: Optional[str] = None,
+    date_to: Optional[str] = None,
+    journey_type: Optional[str] = None,
+    counter_id: Optional[str] = None,
+    current: dict = Depends(require_roles(*ALL_STAFF_ROLES)),
+):
+    q = {"cancelled": {"$ne": True}}
+    if date_from and date_to:
+        q["journey_date"] = {"$gte": date_from, "$lte": date_to}
+    elif date_from:
+        q["journey_date"] = date_from
+    if journey_type:
+        q["journey_type"] = journey_type
+    if counter_id:
+        q["counter_id"] = counter_id
+
+    by_type = {}
+    by_counter = {}
+    by_date = {}
+    by_payment = {}
+    total_bookings = 0
+    total_persons = 0
+    total_amount = 0.0
+    async for b in db.bookings.find(q, {"journey_type": 1, "counter_id": 1, "journey_date": 1, "payment_mode": 1, "num_persons": 1, "amount": 1, "payment_status": 1, "wristband_color_name": 1, "wristband_color": 1}):
+        total_bookings += 1
+        n = int(b.get("num_persons", 0) or 0)
+        amt = float(b.get("amount", 0) or 0) if b.get("payment_status") == "paid" else 0
+        total_persons += n
+        total_amount += amt
+
+        t = b.get("journey_type", "unknown")
+        by_type.setdefault(t, {"count": 0, "persons": 0, "amount": 0.0, "color": b.get("wristband_color"), "color_name": b.get("wristband_color_name")})
+        by_type[t]["count"] += 1
+        by_type[t]["persons"] += n
+        by_type[t]["amount"] += amt
+
+        c = b.get("counter_id") or "unknown"
+        by_counter.setdefault(c, {"count": 0, "persons": 0, "amount": 0.0})
+        by_counter[c]["count"] += 1
+        by_counter[c]["persons"] += n
+        by_counter[c]["amount"] += amt
+
+        d = b.get("journey_date") or "unknown"
+        by_date.setdefault(d, {"count": 0, "persons": 0, "amount": 0.0})
+        by_date[d]["count"] += 1
+        by_date[d]["persons"] += n
+        by_date[d]["amount"] += amt
+
+        m = (b.get("payment_mode") or "unknown").lower()
+        by_payment.setdefault(m, {"count": 0, "amount": 0.0})
+        by_payment[m]["count"] += 1
+        by_payment[m]["amount"] += amt
+
+    # Enrich counters with names
+    counter_map = {}
+    async for c in db.counters.find({}, {"_id": 0, "id": 1, "code": 1, "name": 1}):
+        counter_map[c["id"]] = c
+    by_counter_named = {}
+    for cid, v in by_counter.items():
+        c = counter_map.get(cid, {})
+        label = c.get("code") or cid[:8]
+        by_counter_named[label] = {**v, "counter_id": cid, "counter_name": c.get("name") or cid}
+
+    return {
+        "filters": {"date_from": date_from, "date_to": date_to, "journey_type": journey_type, "counter_id": counter_id},
+        "totals": {"bookings": total_bookings, "persons": total_persons, "amount": total_amount},
+        "by_journey_type": by_type,
+        "by_counter": by_counter_named,
+        "by_date": dict(sorted(by_date.items())),
+        "by_payment_mode": by_payment,
+        "temple_name": TEMPLE_NAME,
+        "generated_at": now_iso(),
+        "generated_by": {"name": current.get("name"), "role": current.get("role")},
+    }
+
+
 # ============================================================
 # REPORTS
 # ============================================================

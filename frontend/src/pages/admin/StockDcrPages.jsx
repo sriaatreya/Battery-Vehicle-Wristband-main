@@ -3,6 +3,7 @@ import api from "@/lib/api";
 import PageHeader from "@/components/PageHeader";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
+import { useNavigate } from "react-router-dom";
 import { RefreshCcw, CheckCircle2, Zap, Printer } from "lucide-react";
 
 export function StockPage() {
@@ -90,6 +91,7 @@ export function StockPage() {
  */
 export function DCRPage() {
   const { user } = useAuth();
+  const nav = useNavigate();
   const [entries, setEntries] = useState([]);
   const [counters, setCounters] = useState([]);
   const [shifts, setShifts] = useState([]);
@@ -149,7 +151,18 @@ export function DCRPage() {
         subtitle="Cash / UPI / Card / Online totals are auto-computed from paid bookings for the selected counter, date and shift. Just click Close Shift to post."
         right={
           <div className="flex gap-2 no-print">
-            <button data-testid="dcr-print" onClick={() => window.print()} className="bv-btn-outline flex items-center gap-1"><Printer size={14}/> Print</button>
+            <button
+              data-testid="dcr-open-print"
+              onClick={() => {
+                if (!counterId) { toast.error("Select counter first"); return; }
+                const q = new URLSearchParams({ counter_id: counterId, date });
+                if (shiftId) q.set("shift_id", shiftId);
+                nav(`/app/dcr/print?${q}`);
+              }}
+              className="bv-btn-primary flex items-center gap-1"
+            >
+              <Printer size={14}/> Open PDF Report
+            </button>
           </div>
         }
       />
