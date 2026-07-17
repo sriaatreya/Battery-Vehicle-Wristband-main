@@ -3,6 +3,7 @@ import api from "@/lib/api";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { Printer, ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
+import { printA4 } from "@/lib/print";
 
 /**
  * Dedicated A4 DCR print view.
@@ -34,7 +35,7 @@ export default function DcrPrintPage() {
     <div className="bg-[#F5F1EA] min-h-screen">
       <div className="max-w-[210mm] mx-auto p-4 no-print flex justify-between items-center">
         <button onClick={() => nav(-1)} className="bv-btn-outline flex items-center gap-1 bg-white"><ArrowLeft size={14}/> Back</button>
-        <button onClick={() => window.print()} className="bv-btn-primary flex items-center gap-2" data-testid="dcr-pdf-print-btn"><Printer size={14}/> Print A4</button>
+        <button onClick={printA4} className="bv-btn-primary flex items-center gap-2" data-testid="dcr-pdf-print-btn"><Printer size={14}/> Print A4</button>
       </div>
 
       <div className="a4-page bv-fade-up" data-testid="dcr-a4-page">

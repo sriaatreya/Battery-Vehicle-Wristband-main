@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import api from "@/lib/api";
 import PageHeader from "@/components/PageHeader";
 import { Printer, Bus, User, ArrowUp, ArrowDown } from "lucide-react";
+import { printA4 } from "@/lib/print";
 
 export default function DriverReportPage() {
   const today = new Date().toISOString().slice(0, 10);
@@ -33,7 +34,7 @@ export default function DriverReportPage() {
           eyebrow="Fleet Analytics"
           title="Driver & Vehicle Trip Report"
           subtitle="How many devotees each driver picked up, split by UP and DOWN journey."
-          right={<button className="bv-btn-primary flex items-center gap-2" onClick={() => window.print()} data-testid="driver-report-print"><Printer size={14}/> Print A4</button>}
+          right={<button className="bv-btn-primary flex items-center gap-2" onClick={printA4} data-testid="driver-report-print"><Printer size={14}/> Print A4</button>}
         />
         <div className="bv-card p-4 mb-4 grid grid-cols-1 md:grid-cols-4 gap-3">
           <div><label className="bv-label-mini block mb-1">From</label>

@@ -31,7 +31,7 @@ from models import (
     CmsPage, Announcement, NewsItem, Faq, Banner, GalleryItem,
     QrScanRequest,
 )
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from auth_utils import (
     hash_password, verify_password, create_access_token, decode_token,
     get_current_user, require_roles, ALL_STAFF_ROLES,
@@ -1338,8 +1338,8 @@ class BrandingUpdate(BaseModel):
     hero_subtitle: Optional[str] = None
     footer_description: Optional[str] = None
     footer_copyright: Optional[str] = None
-    wristband_logo_size: Optional[int] = None
-    wristband_temple_name_size: Optional[int] = None
+    wristband_logo_size: Optional[int] = Field(default=None, ge=8, le=28)
+    wristband_temple_name_size: Optional[int] = Field(default=None, ge=7, le=18)
 
 
 @api.get("/branding")

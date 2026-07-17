@@ -6,6 +6,7 @@ import WristbandPreview from "@/components/WristbandPreview";
 import { StatusPill } from "@/components/ui-bits";
 import { toast } from "sonner";
 import { Printer, ArrowLeft, IndianRupee, RotateCcw } from "lucide-react";
+import { printWristband } from "@/lib/print";
 
 export default function PrintWristbandPage() {
   const { bid } = useParams();
@@ -35,20 +36,24 @@ export default function PrintWristbandPage() {
   };
 
   const doPrint = async () => {
+    if (busy) return; // guard against accidental double-click
     if (b.payment_status !== "paid") { toast.error("Collect payment first"); return; }
     setBusy(true);
     try {
       await api.post(`/bookings/${b.id}/print`);
-      toast.success("Wristband issued. Sending to Zebra HC100…");
       await load();
-      // Tag body so @page can pick the correct label dimensions
-      document.body.classList.remove("wb-print-small","wb-print-medium","wb-print-large","wb-print-xlarge");
-      document.body.classList.add(`wb-print-${size}`);
+      // Dismiss any transient toasts so they don't overlay the browser's print dialog
+      toast.dismiss();
+      // Give the DOM a tick to paint the print-only stack, then trigger print
       setTimeout(() => {
-        window.print();
-        // Cleanup class after the print job is queued
-        setTimeout(() => document.body.classList.remove(`wb-print-${size}`), 1000);
-      }, 400);
+        printWristband(size);
+        // Show a brief confirmation AFTER the print dialog closes
+        setTimeout(() => toast.success(
+          b.num_persons > 1
+            ? `${b.num_persons} wristbands sent to printer`
+            : "Wristband sent to printer"
+        ), 300);
+      }, 250);
     } catch (e) { toast.error(e.response?.data?.detail || "Print failed"); }
     setBusy(false);
   };

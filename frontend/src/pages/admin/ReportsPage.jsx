@@ -4,6 +4,7 @@ import PageHeader from "@/components/PageHeader";
 import { StatusPill } from "@/components/ui-bits";
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid, LineChart, Line, Legend } from "recharts";
 import { Printer } from "lucide-react";
+import { printA4 } from "@/lib/print";
 
 export default function ReportsPage() {
   const [sum, setSum] = useState(null);
@@ -23,7 +24,7 @@ export default function ReportsPage() {
   return (
     <div className="a4-report">
       <div className="no-print flex justify-end mb-2">
-        <button onClick={() => window.print()} className="bv-btn-primary flex items-center gap-2" data-testid="report-print-btn">
+        <button onClick={printA4} className="bv-btn-primary flex items-center gap-2" data-testid="report-print-btn">
           <Printer size={14}/> Print A4
         </button>
       </div>

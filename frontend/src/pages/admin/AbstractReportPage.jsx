@@ -3,6 +3,7 @@ import api from "@/lib/api";
 import PageHeader from "@/components/PageHeader";
 import { Printer, RefreshCcw, Filter, TrendingUp } from "lucide-react";
 import { BarChart, Bar, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid, Cell, PieChart, Pie } from "recharts";
+import { printA4 } from "@/lib/print";
 
 const PALETTE = ["#D03D29", "#1B4332", "#F4A261", "#0077B6", "#7209B7", "#FFD166", "#2D6A4F"];
 
@@ -50,7 +51,7 @@ export default function AbstractReportPage() {
           right={
             <div className="flex gap-2">
               <button onClick={load} disabled={loading} className="bv-btn-outline flex items-center gap-1"><RefreshCcw size={14}/> Refresh</button>
-              <button onClick={() => window.print()} className="bv-btn-primary flex items-center gap-2" data-testid="abstract-print-btn"><Printer size={14}/> Print A4</button>
+              <button onClick={printA4} className="bv-btn-primary flex items-center gap-2" data-testid="abstract-print-btn"><Printer size={14}/> Print A4</button>
             </div>
           }
         />
