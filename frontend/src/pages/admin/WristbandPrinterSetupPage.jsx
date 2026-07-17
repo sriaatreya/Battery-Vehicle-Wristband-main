@@ -13,9 +13,10 @@ const SIZE_SPECS = [
   { key: "xlarge", label: "X-Large", circ: "24.1 cm", best: "Larger wrist / cuff" },
 ];
 
-const KIOSK_CMD_WIN = `"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" --kiosk-printing --kiosk https://your-erp.example.com/app/counter`;
-const KIOSK_CMD_MAC = `open -a "Google Chrome" --args --kiosk-printing --kiosk https://your-erp.example.com/app/counter`;
-const KIOSK_CMD_LIN = `google-chrome --kiosk-printing --kiosk https://your-erp.example.com/app/counter`;
+const ORIGIN = typeof window !== "undefined" ? window.location.origin : "https://your-erp.example.com";
+const KIOSK_CMD_WIN = `"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" --kiosk-printing --kiosk ${ORIGIN}/app/counter`;
+const KIOSK_CMD_MAC = `open -a "Google Chrome" --args --kiosk-printing --kiosk ${ORIGIN}/app/counter`;
+const KIOSK_CMD_LIN = `google-chrome --kiosk-printing --kiosk ${ORIGIN}/app/counter`;
 
 function copy(text) {
   navigator.clipboard.writeText(text);
@@ -129,7 +130,7 @@ export default function WristbandPrinterSetupPage() {
         <div className="mt-3 text-[11px] text-[var(--bv-ink-muted)] flex items-start gap-2">
           <AlertTriangle size={12} className="text-amber-600 mt-0.5 shrink-0"/>
           <span>
-            Replace <span className="font-mono-erp">your-erp.example.com</span> with your production URL. Set the Zebra HC100 as the <b>default printer</b> in Windows Settings → Printers before launching Chrome in kiosk mode.
+            Set the Zebra HC100 as the <b>default printer</b> in Windows Settings → Printers before launching Chrome in kiosk mode. Commands above use the live ERP URL.
           </span>
         </div>
       </div>
