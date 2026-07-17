@@ -629,11 +629,13 @@ async def wristband_data(bid: str, current: dict = Depends(get_current_user)):
         raise HTTPException(status_code=404, detail="Booking not found")
     counter = await db.counters.find_one({"id": b.get("counter_id")}, {"_id": 0}) if b.get("counter_id") else None
     slot = await db.slots.find_one({"id": b.get("slot_id")}, {"_id": 0}) if b.get("slot_id") else None
+    branding_doc = await db.settings.find_one({"key": "branding"}, {"_id": 0}) or {}
     return {
         "booking": b,
         "counter_name": (counter or {}).get("name", "General"),
         "slot_time": (slot or {}).get("time", ""),
-        "temple_name": TEMPLE_NAME,
+        "temple_name": branding_doc.get("temple_name") or TEMPLE_NAME,
+        "logo_url": branding_doc.get("logo_url") or "/logo512.png",
         "qr_png_base64": qr_png_base64(b["qr_data"]),
         "serial": b["transaction_id"],
     }

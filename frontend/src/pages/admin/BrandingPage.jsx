@@ -172,7 +172,7 @@ export default function BrandingPage() {
                 />
                 <div className="flex items-center gap-2 mt-1">
                   <input type="number" min="7" max="18" className="bv-input w-20 font-mono-erp" value={b.wristband_temple_name_size || 9} onChange={(e) => setB({...b, wristband_temple_name_size: parseInt(e.target.value, 10) || 9})}/>
-                  <span className="text-[10px] text-[var(--bv-ink-muted)]">px · SRI VENKATESWARA TEMPLE line</span>
+                  <span className="text-[10px] text-[var(--bv-ink-muted)]">px · temple-name line on wristband</span>
                 </div>
               </Field>
             </div>
