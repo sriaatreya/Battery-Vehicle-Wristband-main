@@ -1,0 +1,34 @@
+{
+  "summary": "Iteration 1 e2e testing of Temple Wristband ERP. Backend: 25/26 pytest cases pass (auth for all 6 staff roles + devotee OTP, config CRUD + RBAC 403 for counter_operator, full spot-booking→print→driver UP/DOWN/UP-reject lifecycle, online devotee booking auto-paid, protocol request → manager approve → red booking auto-created, reprint approve increments count, reports/summary + bookings-by-date + audit-logs + whatsapp/logs, CMS pages + public endpoints without auth). ONE FAILURE: POST /api/stock returns 500 (KeyError: 'id') when a stock_entries doc pre-exists but is missing the 'id' key. Frontend: All 6 role logins redirect correctly (super_admin/admin/manager→/app/dashboard, counter_operator→/app/counter, driver→/driver, protocol_officer→/protocol-officer). Super Admin dashboard shows 8 stat cards + 2 charts + 29 sidebar links. Devotee OTP login works end-to-end (mobile → OTP 123456 → devotee home shows Book/Profile/My Trips tabs). Driver PWA shows UP/DOWN toggle + manual entry + trip history. Protocol Officer PWA new-request form loads. Public homepage renders hero, announcements, wristband colors, footer.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/stock", "issue": "KeyError: 'id' on server.py:725 when incrementing an existing stock entry. `existing = await db.stock_entries.find_one(...)` returns doc but `existing[\"id\"]` KeyErrors. Guard with `existing.get('id')` or filter by the same {counter_id, entry_date} in the update.", "priority": "HIGH"}
+    ],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/backend_test.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Fix POST /api/stock KeyError by making existing-entry update robust (use `.get('id')` or filter with {counter_id, entry_date} for update_one, and always ensure inserted docs carry `id`)."
+  ],
+  "critical_code_review_comments": [
+    "server.py is 1063 lines; consider splitting into routers/modules (auth, bookings, config, cms, reports).",
+    "auth/login response leaks full user doc via `user.pop('password_hash')` then returns raw mongo dict; safer to use a UserOut pydantic schema.",
+    "_crud_router GET endpoint is guarded only by get_current_user (any authenticated role can list any config). Consider role gating for sensitive collections (users, fares).",
+    "CORS_ORIGINS='*' in backend/.env; tighten for production.",
+    "Stock update path uses $inc for opening which is unusual — opening should typically be a set value per day, not accumulated across POSTs.",
+    "qr/verify uses journey_date == today check as no-op (comment says 'Allow but flag' but nothing is flagged/stored) — dead code."
+  ],
+  "updated_files": ["/app/backend/tests/backend_test.py"],
+  "success_rate": {"backend": "96% (25/26)", "frontend": "100% of tested flows"},
+  "test_credentials": "Loaded from /app/memory/test_credentials.md. All 6 staff creds work. Devotee OTP=123456 works for any 10-digit mobile.",
+  "seed_data_creation": "Backend auto-seeds 4 counters, 12 slots, 3 shifts, 10 vehicles, 7 wristband colors, 5 fares, 1 route, 3 FAQs, 1 announcement, 4 CMS pages, and staff users. Verified via GET endpoints and dashboard render.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Backend pytest at /app/backend/tests/backend_test.py — 26 tests, uses REACT_APP_BACKEND_URL. Only failing test is test_stock_and_dcr due to stock endpoint bug. All frontend role-based routing verified. Spot booking → print → driver UP/DOWN verified end-to-end through pytest (frontend spot-booking form UI was not exercised via Playwright but the underlying API path is proven). Skipped: Full CMS admin edit UI and CounterOperator spot-booking UI form submission (backend equivalent already passes).",
+  "rca of the issue": "POST /api/stock 500: In server.py add_stock() at line 722-729, the code does `existing = await db.stock_entries.find_one({counter_id, entry_date})` (no `{_id:0}` projection). If an existing doc exists it should have 'id' since insertion adds it, but any pre-existing entry inserted before the 'id' field was added (or through another path) will lack 'id' → `existing['id']` raises KeyError. Reproduction: run tests twice, or POST same {counter_id, entry_date} twice. Fix: change line 724-727 to update by {'counter_id': body.counter_id, 'entry_date': body.entry_date} filter, or use existing.get('id') with a fallback."
+}

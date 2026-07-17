@@ -1,89 +1,1062 @@
-from fastapi import FastAPI, APIRouter
+"""
+Battery Vehicle Wristband Management System (ERP + CMS)
+Main FastAPI server. All endpoints prefixed with /api.
+"""
 from dotenv import load_dotenv
-from starlette.middleware.cors import CORSMiddleware
-from motor.motor_asyncio import AsyncIOMotorClient
-import os
-import logging
 from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
-import uuid
-from datetime import datetime, timezone
-
 
 ROOT_DIR = Path(__file__).parent
-load_dotenv(ROOT_DIR / '.env')
+load_dotenv(ROOT_DIR / ".env")
 
-# MongoDB connection
-mongo_url = os.environ['MONGO_URL']
+import os
+import io
+import base64
+import logging
+from datetime import datetime, timezone, timedelta
+from typing import List, Optional
+
+import qrcode
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, Query, UploadFile, File
+from fastapi.responses import Response
+from starlette.middleware.cors import CORSMiddleware
+from motor.motor_asyncio import AsyncIOMotorClient
+
+from models import (
+    now_iso, new_id,
+    LoginRequest, SendOtpRequest, VerifyOtpRequest,
+    UserCreate, UserUpdate, DevoteeProfile,
+    Counter, JourneySlot, Shift, Vehicle, Route, WristbandColor, Fare, Quota,
+    BookingCreate, SpotBookingCreate, PaymentCollect,
+    ProtocolRequest, ReprintRequest, ApprovalAction,
+    StockEntry, CashCollection,
+    CmsPage, Announcement, NewsItem, Faq, Banner, GalleryItem,
+    QrScanRequest,
+)
+from auth_utils import (
+    hash_password, verify_password, create_access_token, decode_token,
+    get_current_user, require_roles, ALL_STAFF_ROLES,
+)
+
+# ------------ Setup ------------
+mongo_url = os.environ["MONGO_URL"]
 client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ['DB_NAME']]
+db = client[os.environ["DB_NAME"]]
 
-# Create the main app without a prefix
-app = FastAPI()
+app = FastAPI(title="Temple Battery Vehicle ERP + CMS")
+api = APIRouter(prefix="/api")
 
-# Create a router with the /api prefix
-api_router = APIRouter(prefix="/api")
+logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
+logger = logging.getLogger("wristband-erp")
+
+TEMPLE_NAME = os.environ.get("TEMPLE_NAME", "Temple Administration")
 
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+# ------------ Helpers ------------
+async def audit(user: dict, action: str, entity: str, entity_id: str = "", details: dict | None = None):
+    doc = {
+        "id": new_id(),
+        "user_id": user.get("id"),
+        "user_role": user.get("role"),
+        "user_name": user.get("name", user.get("email", "")),
+        "action": action,
+        "entity": entity,
+        "entity_id": entity_id,
+        "details": details or {},
+        "created_at": now_iso(),
+    }
+    await db.audit_logs.insert_one(doc)
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
 
-# Add your routes to the router instead of directly to app
-@api_router.get("/")
+async def notify_whatsapp(mobile: str, message: str, meta: dict | None = None):
+    """Mocked WhatsApp notifier - stores message log."""
+    doc = {
+        "id": new_id(),
+        "to": mobile,
+        "message": message,
+        "meta": meta or {},
+        "status": "SENT (MOCK)",
+        "created_at": now_iso(),
+    }
+    await db.whatsapp_log.insert_one(doc)
+    return doc
+
+
+async def next_transaction_id() -> str:
+    year = datetime.now(timezone.utc).year
+    prefix = f"BV{year}"
+    counter = await db.counters_seq.find_one_and_update(
+        {"_id": "txn"}, {"$inc": {"seq": 1}}, upsert=True, return_document=True
+    )
+    seq = counter["seq"] if counter else 1
+    return f"{prefix}{seq:07d}"
+
+
+def qr_png_base64(payload: str) -> str:
+    qr = qrcode.QRCode(box_size=6, border=2)
+    qr.add_data(payload)
+    qr.make(fit=True)
+    img = qr.make_image(fill_color="black", back_color="white")
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return base64.b64encode(buf.getvalue()).decode()
+
+
+# ------------ Health ------------
+@api.get("/")
 async def root():
-    return {"message": "Hello World"}
+    return {"message": "Temple Wristband ERP API", "temple": TEMPLE_NAME}
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
+# ============================================================
+# AUTH
+# ============================================================
+@api.post("/auth/login")
+async def login(body: LoginRequest):
+    email = body.email.lower().strip()
+    user = await db.users.find_one({"email": email})
+    if not user or not verify_password(body.password, user.get("password_hash", "")):
+        raise HTTPException(status_code=401, detail="Invalid credentials")
+    if not user.get("active", True):
+        raise HTTPException(status_code=403, detail="Account disabled")
+    token = create_access_token(user["id"], email, user["role"])
+    user.pop("password_hash", None)
+    user.pop("_id", None)
+    return {"token": token, "user": user}
 
-# Include the router in the main app
-app.include_router(api_router)
+
+@api.get("/auth/me")
+async def me(current: dict = Depends(get_current_user)):
+    return current
+
+
+@api.post("/auth/logout")
+async def logout(current: dict = Depends(get_current_user)):
+    await audit(current, "logout", "auth")
+    return {"ok": True}
+
+
+@api.post("/auth/devotee/send-otp")
+async def send_otp(body: SendOtpRequest):
+    mobile = body.mobile.strip()
+    if not mobile or len(mobile) < 10:
+        raise HTTPException(status_code=400, detail="Invalid mobile number")
+    # Mock OTP - always 123456 for demo
+    code = "123456"
+    await db.otp_codes.update_one(
+        {"mobile": mobile},
+        {"$set": {"mobile": mobile, "code": code, "expires_at": (datetime.now(timezone.utc) + timedelta(minutes=10)).isoformat()}},
+        upsert=True,
+    )
+    await notify_whatsapp(mobile, f"Your OTP for Battery Vehicle Booking is {code}. Valid for 10 mins.")
+    return {"ok": True, "mock_otp": code, "message": "OTP sent (mock). Use 123456."}
+
+
+@api.post("/auth/devotee/verify-otp")
+async def verify_otp(body: VerifyOtpRequest):
+    mobile = body.mobile.strip()
+    rec = await db.otp_codes.find_one({"mobile": mobile})
+    if not rec or rec.get("code") != body.otp:
+        raise HTTPException(status_code=401, detail="Invalid OTP")
+    devotee = await db.devotees.find_one({"mobile": mobile}, {"_id": 0})
+    if not devotee:
+        devotee = {
+            "id": new_id(),
+            "mobile": mobile,
+            "name": body.name or "",
+            "aadhaar_no": "",
+            "aadhaar_name": "",
+            "aadhaar_front_url": "",
+            "aadhaar_back_url": "",
+            "photo_url": "",
+            "address": "",
+            "gender": "",
+            "age": None,
+            "ocr_verified": False,
+            "profile_complete": False,
+            "created_at": now_iso(),
+        }
+        await db.devotees.insert_one(dict(devotee))
+        devotee.pop("_id", None)
+    await db.otp_codes.delete_one({"mobile": mobile})
+    token = create_access_token(devotee["id"], f"devotee:{mobile}", "devotee")
+    return {"token": token, "user": {**devotee, "role": "devotee"}}
+
+
+@api.put("/devotees/me")
+async def update_my_profile(body: DevoteeProfile, current: dict = Depends(require_roles("devotee"))):
+    update = {k: v for k, v in body.model_dump().items() if v is not None}
+    # Mock OCR name matching
+    if body.aadhaar_name and body.name:
+        update["ocr_verified"] = body.aadhaar_name.strip().lower() == body.name.strip().lower()
+    if body.name and body.aadhaar_no:
+        update["profile_complete"] = True
+    await db.devotees.update_one({"id": current["id"]}, {"$set": update})
+    updated = await db.devotees.find_one({"id": current["id"]}, {"_id": 0})
+    return updated
+
+
+@api.post("/devotees/mock-ocr")
+async def mock_ocr(file: UploadFile = File(...), current: dict = Depends(require_roles("devotee"))):
+    """Mock Aadhaar OCR - returns simulated extracted data."""
+    # In production, integrate with a real OCR API
+    contents = await file.read()
+    fake_names = ["Ravi Kumar", "Priya Sharma", "Anitha Reddy", "Vikram Rao", "Sunitha Devi"]
+    import random
+    return {
+        "aadhaar_name": random.choice(fake_names),
+        "aadhaar_no": f"XXXX-XXXX-{random.randint(1000, 9999)}",
+        "confidence": 0.94,
+        "size_bytes": len(contents),
+        "note": "MOCK OCR - Replace with real Aadhaar OCR provider",
+    }
+
+
+# ============================================================
+# USERS (Staff) - Super Admin
+# ============================================================
+@api.get("/users")
+async def list_users(current: dict = Depends(require_roles("super_admin", "admin"))):
+    users = await db.users.find({}, {"_id": 0, "password_hash": 0}).to_list(1000)
+    return users
+
+
+@api.post("/users")
+async def create_user(body: UserCreate, current: dict = Depends(require_roles("super_admin"))):
+    email = body.email.lower().strip()
+    if await db.users.find_one({"email": email}):
+        raise HTTPException(status_code=400, detail="Email already exists")
+    doc = {
+        "id": new_id(),
+        "email": email,
+        "password_hash": hash_password(body.password),
+        "name": body.name,
+        "role": body.role,
+        "phone": body.phone or "",
+        "counter_id": body.counter_id,
+        "shift_id": body.shift_id,
+        "vehicle_id": body.vehicle_id,
+        "active": body.active,
+        "created_at": now_iso(),
+    }
+    await db.users.insert_one(doc)
+    await audit(current, "create", "user", doc["id"], {"email": email, "role": body.role})
+    doc.pop("password_hash", None)
+    doc.pop("_id", None)
+    return doc
+
+
+@api.put("/users/{uid}")
+async def update_user(uid: str, body: UserUpdate, current: dict = Depends(require_roles("super_admin"))):
+    update = {k: v for k, v in body.model_dump().items() if v is not None and k != "password"}
+    if body.password:
+        update["password_hash"] = hash_password(body.password)
+    if not update:
+        raise HTTPException(status_code=400, detail="No fields to update")
+    r = await db.users.update_one({"id": uid}, {"$set": update})
+    if r.matched_count == 0:
+        raise HTTPException(status_code=404, detail="User not found")
+    await audit(current, "update", "user", uid, {"fields": list(update.keys())})
+    return {"ok": True}
+
+
+@api.delete("/users/{uid}")
+async def delete_user(uid: str, current: dict = Depends(require_roles("super_admin"))):
+    r = await db.users.delete_one({"id": uid})
+    if r.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="User not found")
+    await audit(current, "delete", "user", uid)
+    return {"ok": True}
+
+
+# ============================================================
+# CONFIGURATION - Counters, Slots, Shifts, Vehicles, Routes, Colors, Fares, Quotas
+# ============================================================
+def _crud_router(name: str, collection: str, model_cls, roles=("super_admin",)):
+    """Generate simple CRUD endpoints for configuration entities."""
+
+    @api.get(f"/{name}")
+    async def _list(current: dict = Depends(get_current_user)):
+        items = await db[collection].find({}, {"_id": 0}).to_list(1000)
+        return items
+
+    @api.post(f"/{name}")
+    async def _create(body: model_cls, current: dict = Depends(require_roles(*roles))):
+        doc = {"id": new_id(), **body.model_dump(), "created_at": now_iso()}
+        await db[collection].insert_one(dict(doc))
+        await audit(current, "create", name, doc["id"])
+        doc.pop("_id", None)
+        return doc
+
+    @api.put(f"/{name}/{{item_id}}")
+    async def _update(item_id: str, body: model_cls, current: dict = Depends(require_roles(*roles))):
+        update = body.model_dump()
+        r = await db[collection].update_one({"id": item_id}, {"$set": update})
+        if r.matched_count == 0:
+            raise HTTPException(status_code=404, detail=f"{name} not found")
+        await audit(current, "update", name, item_id)
+        return {"ok": True}
+
+    @api.delete(f"/{name}/{{item_id}}")
+    async def _delete(item_id: str, current: dict = Depends(require_roles(*roles))):
+        r = await db[collection].delete_one({"id": item_id})
+        if r.deleted_count == 0:
+            raise HTTPException(status_code=404, detail=f"{name} not found")
+        await audit(current, "delete", name, item_id)
+        return {"ok": True}
+
+
+_crud_router("counters", "counters", Counter)
+_crud_router("slots", "slots", JourneySlot)
+_crud_router("shifts", "shifts", Shift)
+_crud_router("vehicles", "vehicles", Vehicle)
+_crud_router("routes", "routes", Route)
+_crud_router("wristband-colors", "wristband_colors", WristbandColor)
+_crud_router("fares", "fares", Fare)
+_crud_router("quotas", "quotas", Quota)
+
+
+# ============================================================
+# BOOKINGS
+# ============================================================
+async def _get_fare(journey_type: str, num_persons: int) -> float:
+    fare = await db.fares.find_one({"journey_type": journey_type})
+    return float(fare["amount"]) * num_persons if fare else 0.0
+
+
+async def _get_wristband_color(journey_type: str) -> Optional[dict]:
+    color = await db.wristband_colors.find_one({"journey_type": journey_type}, {"_id": 0})
+    return color
+
+
+@api.post("/bookings")
+async def create_booking(body: BookingCreate, current: dict = Depends(get_current_user)):
+    """Devotee online booking or admin/counter booking."""
+    txn = await next_transaction_id()
+    devotee_id = body.devotee_id or (current["id"] if current["role"] == "devotee" else None)
+    devotee = await db.devotees.find_one({"id": devotee_id}, {"_id": 0}) if devotee_id else None
+
+    amount = await _get_fare(body.journey_type, body.num_persons)
+    color = await _get_wristband_color(body.journey_type)
+
+    qr_payload = txn  # keep it simple; driver scans transaction id
+    doc = {
+        "id": new_id(),
+        "transaction_id": txn,
+        "devotee_id": devotee_id,
+        "devotee_name": (devotee or {}).get("name") or body.devotee_name or "",
+        "devotee_mobile": (devotee or {}).get("mobile") or body.devotee_mobile or "",
+        "journey_date": body.journey_date,
+        "slot_id": body.slot_id,
+        "journey_type": body.journey_type,
+        "num_persons": body.num_persons,
+        "amount": amount,
+        "payment_mode": body.payment_mode,
+        "payment_status": "paid" if body.payment_mode == "online" else "pending",
+        "source": body.source,
+        "counter_id": body.counter_id,
+        "wristband_color": (color or {}).get("hex", "#2D6A4F"),
+        "wristband_color_name": (color or {}).get("name", "Green"),
+        "qr_data": qr_payload,
+        "status": "paid" if body.payment_mode == "online" else "pending",
+        "up_verified_at": None,
+        "down_verified_at": None,
+        "printed_at": None,
+        "reprint_count": 0,
+        "cancelled": False,
+        "remarks": body.remarks or "",
+        "created_by": current["id"],
+        "created_at": now_iso(),
+    }
+    await db.bookings.insert_one(dict(doc))
+    await audit(current, "create", "booking", doc["id"], {"txn": txn})
+
+    # WhatsApp notification (mock)
+    mobile = doc["devotee_mobile"]
+    if mobile:
+        msg = (
+            f"Dear Devotee,\nYour Battery Vehicle booking is Successfully Registered.\n"
+            f"Transaction: {txn}\nDate: {body.journey_date}\nSlot: {body.slot_id}\n"
+            f"Please visit the counter to collect your wristband."
+        )
+        await notify_whatsapp(mobile, msg, {"txn": txn})
+
+    doc.pop("_id", None)
+    return doc
+
+
+@api.post("/bookings/spot")
+async def spot_booking(body: SpotBookingCreate, current: dict = Depends(require_roles("counter_operator", "admin", "super_admin"))):
+    """Counter operator instant booking + payment + wristband."""
+    # Find or create devotee
+    devotee = await db.devotees.find_one({"mobile": body.mobile}, {"_id": 0})
+    if not devotee:
+        devotee = {
+            "id": new_id(),
+            "mobile": body.mobile,
+            "name": body.devotee_name,
+            "aadhaar_no": body.aadhaar_no or "",
+            "created_at": now_iso(),
+        }
+        await db.devotees.insert_one(dict(devotee))
+
+    txn = await next_transaction_id()
+    color = await _get_wristband_color(body.journey_type)
+    doc = {
+        "id": new_id(),
+        "transaction_id": txn,
+        "devotee_id": devotee["id"],
+        "devotee_name": body.devotee_name,
+        "devotee_mobile": body.mobile,
+        "journey_date": body.journey_date,
+        "slot_id": body.slot_id,
+        "journey_type": body.journey_type,
+        "num_persons": body.num_persons,
+        "amount": body.amount_collected,
+        "payment_mode": body.payment_mode,
+        "payment_status": "paid",
+        "source": "spot",
+        "counter_id": body.counter_id,
+        "wristband_color": (color or {}).get("hex", "#2D6A4F"),
+        "wristband_color_name": (color or {}).get("name", "Green"),
+        "qr_data": txn,
+        "status": "paid",
+        "printed_at": None,
+        "up_verified_at": None,
+        "down_verified_at": None,
+        "reprint_count": 0,
+        "cancelled": False,
+        "created_by": current["id"],
+        "created_at": now_iso(),
+    }
+    await db.bookings.insert_one(dict(doc))
+    await audit(current, "spot_booking", "booking", doc["id"], {"txn": txn})
+    if body.mobile:
+        await notify_whatsapp(body.mobile, f"Spot booking confirmed. Txn: {txn}", {"txn": txn})
+    doc.pop("_id", None)
+    return doc
+
+
+@api.get("/bookings")
+async def list_bookings(
+    q: Optional[str] = None,
+    status: Optional[str] = None,
+    journey_date: Optional[str] = None,
+    devotee_id: Optional[str] = None,
+    counter_id: Optional[str] = None,
+    limit: int = 200,
+    current: dict = Depends(get_current_user),
+):
+    query = {}
+    if current["role"] == "devotee":
+        query["devotee_id"] = current["id"]
+    if devotee_id:
+        query["devotee_id"] = devotee_id
+    if status:
+        query["status"] = status
+    if journey_date:
+        query["journey_date"] = journey_date
+    if counter_id:
+        query["counter_id"] = counter_id
+    if q:
+        query["$or"] = [
+            {"transaction_id": {"$regex": q, "$options": "i"}},
+            {"devotee_mobile": {"$regex": q, "$options": "i"}},
+            {"devotee_name": {"$regex": q, "$options": "i"}},
+            {"qr_data": q},
+        ]
+    items = await db.bookings.find(query, {"_id": 0}).sort("created_at", -1).limit(limit).to_list(limit)
+    return items
+
+
+@api.get("/bookings/{bid}")
+async def get_booking(bid: str, current: dict = Depends(get_current_user)):
+    b = await db.bookings.find_one({"$or": [{"id": bid}, {"transaction_id": bid}]}, {"_id": 0})
+    if not b:
+        raise HTTPException(status_code=404, detail="Booking not found")
+    return b
+
+
+@api.post("/bookings/{bid}/collect-payment")
+async def collect_payment(bid: str, body: PaymentCollect, current: dict = Depends(require_roles("counter_operator", "admin", "super_admin"))):
+    b = await db.bookings.find_one({"id": bid})
+    if not b:
+        raise HTTPException(status_code=404, detail="Booking not found")
+    await db.bookings.update_one(
+        {"id": bid},
+        {"$set": {"payment_status": "paid", "payment_mode": body.payment_mode, "amount": body.amount, "status": "paid"}},
+    )
+    await audit(current, "collect_payment", "booking", bid, {"amount": body.amount, "mode": body.payment_mode})
+    return {"ok": True}
+
+
+@api.post("/bookings/{bid}/print")
+async def mark_printed(bid: str, current: dict = Depends(require_roles("counter_operator", "admin", "super_admin"))):
+    b = await db.bookings.find_one({"id": bid})
+    if not b:
+        raise HTTPException(status_code=404, detail="Booking not found")
+    if b.get("payment_status") != "paid":
+        raise HTTPException(status_code=400, detail="Payment not collected")
+    await db.bookings.update_one({"id": bid}, {"$set": {"status": "printed", "printed_at": now_iso()}})
+    # Decrement stock
+    if b.get("counter_id"):
+        today = datetime.now(timezone.utc).date().isoformat()
+        await db.stock_entries.update_one(
+            {"counter_id": b["counter_id"], "entry_date": today},
+            {"$inc": {"issued": b.get("num_persons", 1)}},
+            upsert=True,
+        )
+    await audit(current, "print", "booking", bid)
+    return {"ok": True, "printed_at": now_iso()}
+
+
+@api.post("/bookings/{bid}/cancel")
+async def cancel_booking(bid: str, current: dict = Depends(require_roles("manager", "admin", "super_admin"))):
+    r = await db.bookings.update_one({"id": bid}, {"$set": {"cancelled": True, "status": "cancelled"}})
+    if r.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Booking not found")
+    await audit(current, "cancel", "booking", bid)
+    return {"ok": True}
+
+
+@api.get("/bookings/{bid}/wristband")
+async def wristband_data(bid: str, current: dict = Depends(get_current_user)):
+    b = await db.bookings.find_one({"$or": [{"id": bid}, {"transaction_id": bid}]}, {"_id": 0})
+    if not b:
+        raise HTTPException(status_code=404, detail="Booking not found")
+    counter = await db.counters.find_one({"id": b.get("counter_id")}, {"_id": 0}) if b.get("counter_id") else None
+    slot = await db.slots.find_one({"id": b.get("slot_id")}, {"_id": 0}) if b.get("slot_id") else None
+    return {
+        "booking": b,
+        "counter_name": (counter or {}).get("name", "General"),
+        "slot_time": (slot or {}).get("time", ""),
+        "temple_name": TEMPLE_NAME,
+        "qr_png_base64": qr_png_base64(b["qr_data"]),
+        "serial": b["transaction_id"],
+    }
+
+
+# ============================================================
+# REPRINT APPROVAL
+# ============================================================
+@api.post("/reprints")
+async def request_reprint(body: ReprintRequest, current: dict = Depends(require_roles("counter_operator", "admin", "super_admin"))):
+    b = await db.bookings.find_one({"id": body.booking_id})
+    if not b:
+        raise HTTPException(status_code=404, detail="Booking not found")
+    doc = {
+        "id": new_id(),
+        "booking_id": body.booking_id,
+        "transaction_id": b["transaction_id"],
+        "reason": body.reason,
+        "requested_by": current["id"],
+        "requested_by_name": current.get("name"),
+        "status": "pending",
+        "created_at": now_iso(),
+    }
+    await db.reprints.insert_one(dict(doc))
+    await audit(current, "request_reprint", "reprint", doc["id"])
+    doc.pop("_id", None)
+    return doc
+
+
+@api.get("/reprints")
+async def list_reprints(status: Optional[str] = None, current: dict = Depends(require_roles("manager", "admin", "super_admin"))):
+    q = {"status": status} if status else {}
+    return await db.reprints.find(q, {"_id": 0}).sort("created_at", -1).to_list(500)
+
+
+@api.post("/reprints/{rid}/action")
+async def act_reprint(rid: str, body: ApprovalAction, current: dict = Depends(require_roles("manager", "admin", "super_admin"))):
+    r = await db.reprints.find_one({"id": rid})
+    if not r:
+        raise HTTPException(status_code=404, detail="Not found")
+    status = "approved" if body.action == "approve" else "rejected"
+    await db.reprints.update_one(
+        {"id": rid},
+        {"$set": {"status": status, "approved_by": current["id"], "approved_by_name": current.get("name"), "remarks": body.remarks or "", "decided_at": now_iso()}},
+    )
+    if status == "approved":
+        await db.bookings.update_one({"id": r["booking_id"]}, {"$inc": {"reprint_count": 1}})
+    await audit(current, f"reprint_{status}", "reprint", rid)
+    return {"ok": True}
+
+
+# ============================================================
+# PROTOCOL REQUESTS
+# ============================================================
+@api.post("/protocol-requests")
+async def create_protocol(body: ProtocolRequest, current: dict = Depends(require_roles("protocol_officer", "admin", "super_admin"))):
+    doc = {
+        "id": new_id(),
+        **body.model_dump(),
+        "officer_id": current["id"],
+        "officer_name": current.get("name"),
+        "status": "pending",
+        "created_at": now_iso(),
+    }
+    await db.protocol_requests.insert_one(dict(doc))
+    await audit(current, "create", "protocol_request", doc["id"])
+    doc.pop("_id", None)
+    return doc
+
+
+@api.get("/protocol-requests")
+async def list_protocol(status: Optional[str] = None, current: dict = Depends(get_current_user)):
+    q = {}
+    if current["role"] == "protocol_officer":
+        q["officer_id"] = current["id"]
+    if status:
+        q["status"] = status
+    return await db.protocol_requests.find(q, {"_id": 0}).sort("created_at", -1).to_list(500)
+
+
+@api.post("/protocol-requests/{pid}/action")
+async def act_protocol(pid: str, body: ApprovalAction, current: dict = Depends(require_roles("manager", "admin", "super_admin"))):
+    p = await db.protocol_requests.find_one({"id": pid})
+    if not p:
+        raise HTTPException(status_code=404, detail="Not found")
+    status = "approved" if body.action == "approve" else "rejected"
+    await db.protocol_requests.update_one(
+        {"id": pid},
+        {"$set": {"status": status, "manager_id": current["id"], "manager_name": current.get("name"), "remarks": body.remarks or "", "decided_at": now_iso()}},
+    )
+    # On approval, create booking
+    if status == "approved":
+        txn = await next_transaction_id()
+        color = await _get_wristband_color("protocol")
+        doc = {
+            "id": new_id(),
+            "transaction_id": txn,
+            "devotee_id": None,
+            "devotee_name": p["devotee_name"],
+            "devotee_mobile": p["mobile"],
+            "journey_date": p["journey_date"],
+            "slot_id": p.get("slot_id"),
+            "journey_type": "protocol",
+            "num_persons": p.get("num_persons", 1),
+            "amount": 0,
+            "payment_mode": "protocol",
+            "payment_status": "paid",
+            "source": "protocol",
+            "counter_id": None,
+            "wristband_color": (color or {}).get("hex", "#D00000"),
+            "wristband_color_name": (color or {}).get("name", "Red"),
+            "qr_data": txn,
+            "status": "paid",
+            "printed_at": None,
+            "up_verified_at": None,
+            "down_verified_at": None,
+            "reprint_count": 0,
+            "cancelled": False,
+            "created_by": current["id"],
+            "protocol_request_id": pid,
+            "created_at": now_iso(),
+        }
+        await db.bookings.insert_one(dict(doc))
+        await notify_whatsapp(p["mobile"], f"Protocol booking approved. Txn: {txn}. Please visit protocol counter.", {"txn": txn})
+    else:
+        await notify_whatsapp(p["mobile"], f"Sorry, your protocol request was rejected. Remarks: {body.remarks or ''}")
+    await audit(current, f"protocol_{status}", "protocol_request", pid)
+    return {"ok": True}
+
+
+# ============================================================
+# QR VERIFICATION - Driver App
+# ============================================================
+@api.post("/qr/verify")
+async def qr_verify(body: QrScanRequest, current: dict = Depends(require_roles("driver", "admin", "super_admin"))):
+    qr_data = body.qr_data.strip()
+    b = await db.bookings.find_one({"$or": [{"qr_data": qr_data}, {"transaction_id": qr_data}]}, {"_id": 0})
+    if not b:
+        return {"valid": False, "reason": "QR not found", "booking": None}
+    if b.get("cancelled"):
+        return {"valid": False, "reason": "Booking cancelled", "booking": b}
+    if b.get("status") == "pending":
+        return {"valid": False, "reason": "Payment not collected", "booking": b}
+    today = datetime.now(timezone.utc).date().isoformat()
+    if b.get("journey_date") and b["journey_date"] != today and body.action == "boarding":
+        # Allow but flag
+        pass
+
+    direction = body.direction or ("up" if not b.get("up_verified_at") else "down")
+
+    if direction == "up" and b.get("up_verified_at"):
+        return {"valid": False, "reason": "UP journey already used", "booking": b}
+    if direction == "down" and b.get("down_verified_at"):
+        return {"valid": False, "reason": "DOWN journey already used", "booking": b}
+    if direction == "down" and b["journey_type"] == "up":
+        return {"valid": False, "reason": "This ticket is for UP only", "booking": b}
+    if direction == "up" and b["journey_type"] == "down":
+        return {"valid": False, "reason": "This ticket is for DOWN only", "booking": b}
+
+    stamp = now_iso()
+    field = "up_verified_at" if direction == "up" else "down_verified_at"
+    await db.bookings.update_one({"id": b["id"]}, {"$set": {field: stamp, "last_scan_by": current["id"]}})
+    trip_doc = {
+        "id": new_id(),
+        "booking_id": b["id"],
+        "transaction_id": b["transaction_id"],
+        "driver_id": current["id"],
+        "driver_name": current.get("name"),
+        "vehicle_id": body.vehicle_id or current.get("vehicle_id"),
+        "direction": direction,
+        "action": body.action,
+        "scanned_at": stamp,
+    }
+    await db.trip_logs.insert_one(dict(trip_doc))
+    await audit(current, f"qr_verify_{direction}", "booking", b["id"])
+    b[field] = stamp
+    return {"valid": True, "direction": direction, "booking": b}
+
+
+@api.get("/qr/trips/me")
+async def my_trips(current: dict = Depends(require_roles("driver"))):
+    return await db.trip_logs.find({"driver_id": current["id"]}, {"_id": 0}).sort("scanned_at", -1).limit(200).to_list(200)
+
+
+# ============================================================
+# STOCK
+# ============================================================
+@api.post("/stock")
+async def add_stock(body: StockEntry, current: dict = Depends(require_roles("counter_operator", "admin", "super_admin"))):
+    existing = await db.stock_entries.find_one({"counter_id": body.counter_id, "entry_date": body.entry_date})
+    if existing:
+        await db.stock_entries.update_one(
+            {"id": existing["id"]},
+            {"$inc": {"opening": body.opening, "damaged": body.damaged, "returned": body.returned}},
+        )
+        await audit(current, "update", "stock", existing["id"])
+        return {"ok": True, "id": existing["id"]}
+    doc = {"id": new_id(), **body.model_dump(), "created_by": current["id"], "created_at": now_iso()}
+    await db.stock_entries.insert_one(dict(doc))
+    await audit(current, "create", "stock", doc["id"])
+    doc.pop("_id", None)
+    return doc
+
+
+@api.get("/stock")
+async def list_stock(counter_id: Optional[str] = None, entry_date: Optional[str] = None, current: dict = Depends(require_roles(*ALL_STAFF_ROLES))):
+    q = {}
+    if counter_id:
+        q["counter_id"] = counter_id
+    if entry_date:
+        q["entry_date"] = entry_date
+    items = await db.stock_entries.find(q, {"_id": 0}).sort("entry_date", -1).to_list(500)
+    for s in items:
+        s["balance"] = s.get("opening", 0) + s.get("returned", 0) - s.get("issued", 0) - s.get("damaged", 0)
+    return items
+
+
+# ============================================================
+# CASH COLLECTION (DCR)
+# ============================================================
+@api.post("/dcr")
+async def submit_dcr(body: CashCollection, current: dict = Depends(require_roles("counter_operator", "admin", "super_admin"))):
+    total = body.cash + body.upi + body.card + body.online
+    diff = total - body.expected_total
+    doc = {
+        "id": new_id(),
+        **body.model_dump(),
+        "total": total,
+        "difference": diff,
+        "operator_id": current["id"],
+        "operator_name": current.get("name"),
+        "created_at": now_iso(),
+    }
+    await db.cash_collections.insert_one(dict(doc))
+    await audit(current, "submit_dcr", "cash_collection", doc["id"])
+    doc.pop("_id", None)
+    return doc
+
+
+@api.get("/dcr")
+async def list_dcr(counter_id: Optional[str] = None, date: Optional[str] = None, current: dict = Depends(require_roles(*ALL_STAFF_ROLES))):
+    q = {}
+    if counter_id:
+        q["counter_id"] = counter_id
+    if date:
+        q["date"] = date
+    return await db.cash_collections.find(q, {"_id": 0}).sort("created_at", -1).to_list(500)
+
+
+# ============================================================
+# REPORTS
+# ============================================================
+@api.get("/reports/summary")
+async def report_summary(date_from: Optional[str] = None, date_to: Optional[str] = None, current: dict = Depends(require_roles(*ALL_STAFF_ROLES))):
+    q = {}
+    if date_from and date_to:
+        q["journey_date"] = {"$gte": date_from, "$lte": date_to}
+    elif date_from:
+        q["journey_date"] = date_from
+
+    total_bookings = await db.bookings.count_documents(q)
+    paid = await db.bookings.count_documents({**q, "payment_status": "paid"})
+    printed = await db.bookings.count_documents({**q, "status": "printed"})
+    cancelled = await db.bookings.count_documents({**q, "cancelled": True})
+    protocol_pending = await db.protocol_requests.count_documents({"status": "pending"})
+    reprint_pending = await db.reprints.count_documents({"status": "pending"})
+    total_collections = 0
+    async for b in db.bookings.find({**q, "payment_status": "paid"}, {"amount": 1}):
+        total_collections += float(b.get("amount", 0) or 0)
+
+    # Journey-type breakdown
+    types = {}
+    async for b in db.bookings.find(q, {"journey_type": 1, "amount": 1, "num_persons": 1}):
+        t = b.get("journey_type", "unknown")
+        types.setdefault(t, {"count": 0, "amount": 0, "persons": 0})
+        types[t]["count"] += 1
+        types[t]["amount"] += float(b.get("amount", 0) or 0)
+        types[t]["persons"] += int(b.get("num_persons", 0) or 0)
+
+    return {
+        "total_bookings": total_bookings,
+        "paid_bookings": paid,
+        "printed_bookings": printed,
+        "cancelled": cancelled,
+        "protocol_pending": protocol_pending,
+        "reprint_pending": reprint_pending,
+        "total_collections": total_collections,
+        "by_journey_type": types,
+    }
+
+
+@api.get("/reports/bookings-by-date")
+async def bookings_by_date(days: int = 7, current: dict = Depends(require_roles(*ALL_STAFF_ROLES))):
+    today = datetime.now(timezone.utc).date()
+    dates = [(today - timedelta(days=i)).isoformat() for i in range(days)]
+    result = []
+    for d in reversed(dates):
+        count = await db.bookings.count_documents({"journey_date": d})
+        amt = 0.0
+        async for b in db.bookings.find({"journey_date": d, "payment_status": "paid"}, {"amount": 1}):
+            amt += float(b.get("amount", 0) or 0)
+        result.append({"date": d, "bookings": count, "amount": amt})
+    return result
+
+
+# ============================================================
+# AUDIT LOGS
+# ============================================================
+@api.get("/audit-logs")
+async def get_audit(limit: int = 200, current: dict = Depends(require_roles("super_admin", "admin"))):
+    return await db.audit_logs.find({}, {"_id": 0}).sort("created_at", -1).limit(limit).to_list(limit)
+
+
+# ============================================================
+# WHATSAPP LOG / NOTIFICATIONS
+# ============================================================
+@api.get("/whatsapp/logs")
+async def wa_logs(limit: int = 100, current: dict = Depends(require_roles("super_admin", "admin", "manager"))):
+    return await db.whatsapp_log.find({}, {"_id": 0}).sort("created_at", -1).limit(limit).to_list(limit)
+
+
+@api.get("/notifications")
+async def notifs(current: dict = Depends(get_current_user)):
+    if current["role"] == "devotee":
+        return await db.whatsapp_log.find({"to": current.get("mobile")}, {"_id": 0}).sort("created_at", -1).to_list(50)
+    return await db.whatsapp_log.find({}, {"_id": 0}).sort("created_at", -1).limit(50).to_list(50)
+
+
+# ============================================================
+# CMS
+# ============================================================
+@api.get("/cms/pages/{slug}")
+async def get_cms_page(slug: str):
+    p = await db.cms_pages.find_one({"slug": slug}, {"_id": 0})
+    if not p:
+        return {"slug": slug, "title": slug.title(), "content": ""}
+    return p
+
+
+@api.put("/cms/pages/{slug}")
+async def upsert_cms_page(slug: str, body: CmsPage, current: dict = Depends(require_roles("super_admin", "admin"))):
+    body_dict = body.model_dump()
+    body_dict["slug"] = slug
+    body_dict["updated_at"] = now_iso()
+    await db.cms_pages.update_one({"slug": slug}, {"$set": body_dict}, upsert=True)
+    await audit(current, "update", "cms_page", slug)
+    return {"ok": True}
+
+
+_crud_router("announcements", "announcements", Announcement, roles=("super_admin", "admin"))
+_crud_router("news", "news", NewsItem, roles=("super_admin", "admin"))
+_crud_router("faqs", "faqs", Faq, roles=("super_admin", "admin"))
+_crud_router("banners", "banners", Banner, roles=("super_admin", "admin"))
+_crud_router("gallery", "gallery", GalleryItem, roles=("super_admin", "admin"))
+
+
+# Public CMS endpoints
+@api.get("/public/announcements")
+async def pub_announcements():
+    return await db.announcements.find({"active": True}, {"_id": 0}).sort("created_at", -1).to_list(50)
+
+
+@api.get("/public/banners")
+async def pub_banners():
+    return await db.banners.find({"active": True}, {"_id": 0}).to_list(50)
+
+
+@api.get("/public/news")
+async def pub_news():
+    return await db.news.find({"published": True}, {"_id": 0}).sort("created_at", -1).limit(20).to_list(20)
+
+
+@api.get("/public/faqs")
+async def pub_faqs():
+    return await db.faqs.find({}, {"_id": 0}).sort("order", 1).to_list(100)
+
+
+@api.get("/public/gallery")
+async def pub_gallery():
+    return await db.gallery.find({}, {"_id": 0}).limit(50).to_list(50)
+
+
+@api.get("/public/temple-info")
+async def public_temple_info():
+    home = await db.cms_pages.find_one({"slug": "homepage"}, {"_id": 0}) or {}
+    contact = await db.cms_pages.find_one({"slug": "contact"}, {"_id": 0}) or {}
+    return {"temple_name": TEMPLE_NAME, "homepage": home, "contact": contact}
+
+
+# ============================================================
+# SEED
+# ============================================================
+async def seed():
+    """Seed initial users, config, and CMS if empty."""
+    # Ensure indexes
+    await db.users.create_index("email", unique=True)
+    await db.devotees.create_index("mobile", unique=True)
+    await db.bookings.create_index("transaction_id", unique=True)
+
+    # Seed staff users
+    seeds = [
+        {"email": os.environ.get("SUPER_ADMIN_EMAIL", "admin@temple.gov.in"), "password": os.environ.get("SUPER_ADMIN_PASSWORD", "admin123"), "name": "Super Administrator", "role": "super_admin", "phone": "9999900001"},
+        {"email": "admin.ops@temple.gov.in", "password": "admin123", "name": "Operations Admin", "role": "admin", "phone": "9999900002"},
+        {"email": "counter1@temple.gov.in", "password": "counter123", "name": "Counter Operator 1", "role": "counter_operator", "phone": "9999900003"},
+        {"email": "manager@temple.gov.in", "password": "manager123", "name": "Booking Manager", "role": "manager", "phone": "9999900004"},
+        {"email": "driver1@temple.gov.in", "password": "driver123", "name": "Driver Ramesh", "role": "driver", "phone": "9999900005"},
+        {"email": "protocol1@temple.gov.in", "password": "protocol123", "name": "Protocol Officer", "role": "protocol_officer", "phone": "9999900006"},
+    ]
+    for s in seeds:
+        existing = await db.users.find_one({"email": s["email"]})
+        if not existing:
+            await db.users.insert_one({
+                "id": new_id(),
+                "email": s["email"],
+                "password_hash": hash_password(s["password"]),
+                "name": s["name"],
+                "role": s["role"],
+                "phone": s["phone"],
+                "active": True,
+                "created_at": now_iso(),
+            })
+        else:
+            # Refresh password to keep in sync with env
+            if not verify_password(s["password"], existing.get("password_hash", "")):
+                await db.users.update_one({"email": s["email"]}, {"$set": {"password_hash": hash_password(s["password"])}})
+
+    # Seed counters
+    if await db.counters.count_documents({}) == 0:
+        await db.counters.insert_many([
+            {"id": new_id(), "name": "Counter 1 - Main Gate", "code": "C1", "type": "battery_vehicle", "active": True, "created_at": now_iso()},
+            {"id": new_id(), "name": "Counter 2 - South Wing", "code": "C2", "type": "battery_vehicle", "active": True, "created_at": now_iso()},
+            {"id": new_id(), "name": "VIP Counter", "code": "VIP", "type": "vip", "active": True, "created_at": now_iso()},
+            {"id": new_id(), "name": "Protocol Counter", "code": "PROTO", "type": "protocol", "active": True, "created_at": now_iso()},
+        ])
+
+    # Seed slots
+    if await db.slots.count_documents({}) == 0:
+        slots = ["06:00 AM", "07:00 AM", "08:00 AM", "09:00 AM", "10:00 AM", "11:00 AM", "12:00 PM", "02:00 PM", "03:00 PM", "04:00 PM", "05:00 PM", "06:00 PM"]
+        await db.slots.insert_many([
+            {"id": new_id(), "time": t, "capacity": 100, "active": True, "created_at": now_iso()} for t in slots
+        ])
+
+    # Seed shifts
+    if await db.shifts.count_documents({}) == 0:
+        await db.shifts.insert_many([
+            {"id": new_id(), "name": "Morning", "start_time": "05:00 AM", "end_time": "01:00 PM", "active": True, "created_at": now_iso()},
+            {"id": new_id(), "name": "Afternoon", "start_time": "01:00 PM", "end_time": "09:00 PM", "active": True, "created_at": now_iso()},
+            {"id": new_id(), "name": "Night", "start_time": "09:00 PM", "end_time": "05:00 AM", "active": True, "created_at": now_iso()},
+        ])
+
+    # Wristband colors
+    if await db.wristband_colors.count_documents({}) == 0:
+        await db.wristband_colors.insert_many([
+            {"id": new_id(), "name": "Green", "hex": "#2D6A4F", "journey_type": "up", "description": "Up Journey", "created_at": now_iso()},
+            {"id": new_id(), "name": "Blue", "hex": "#0077B6", "journey_type": "down", "description": "Down Journey", "created_at": now_iso()},
+            {"id": new_id(), "name": "Orange", "hex": "#F4A261", "journey_type": "up_down", "description": "Up & Down", "created_at": now_iso()},
+            {"id": new_id(), "name": "Red", "hex": "#D00000", "journey_type": "protocol", "description": "Protocol", "created_at": now_iso()},
+            {"id": new_id(), "name": "Yellow", "hex": "#FFD166", "journey_type": "vip", "description": "VIP", "created_at": now_iso()},
+            {"id": new_id(), "name": "White", "hex": "#F8F9FA", "journey_type": "staff", "description": "Staff", "created_at": now_iso()},
+            {"id": new_id(), "name": "Purple", "hex": "#7209B7", "journey_type": "emergency", "description": "Emergency", "created_at": now_iso()},
+        ])
+
+    # Fares
+    if await db.fares.count_documents({}) == 0:
+        await db.fares.insert_many([
+            {"id": new_id(), "journey_type": "up", "amount": 50, "created_at": now_iso()},
+            {"id": new_id(), "journey_type": "down", "amount": 50, "created_at": now_iso()},
+            {"id": new_id(), "journey_type": "up_down", "amount": 90, "created_at": now_iso()},
+            {"id": new_id(), "journey_type": "protocol", "amount": 0, "created_at": now_iso()},
+            {"id": new_id(), "journey_type": "vip", "amount": 200, "created_at": now_iso()},
+        ])
+
+    # Routes
+    if await db.routes.count_documents({}) == 0:
+        await db.routes.insert_many([
+            {"id": new_id(), "name": "Main Route", "from_place": "Base Camp", "to_place": "Temple Top", "distance_km": 4.5, "created_at": now_iso()},
+        ])
+
+    # Vehicles
+    if await db.vehicles.count_documents({}) == 0:
+        await db.vehicles.insert_many([
+            {"id": new_id(), "code": f"BV-{i:03d}", "capacity": 8, "active": True, "created_at": now_iso()} for i in range(1, 11)
+        ])
+
+    # CMS pages
+    default_pages = {
+        "homepage": {"title": f"Welcome to {TEMPLE_NAME}", "content": "Book your Battery Vehicle wristband online for a seamless darshan experience."},
+        "terms": {"title": "Terms & Conditions", "content": "1. Wristbands are non-transferable.\n2. Journey date and slot cannot be changed after printing.\n3. Cancellations must be made 12 hours in advance."},
+        "privacy": {"title": "Privacy Policy", "content": "We collect Aadhaar & mobile solely for verification. Data is protected under IT Act 2000."},
+        "contact": {"title": "Contact", "content": "Helpline: 1800-000-000\nEmail: info@temple.gov.in\nAddress: Temple Administration Office"},
+    }
+    for slug, p in default_pages.items():
+        if not await db.cms_pages.find_one({"slug": slug}):
+            await db.cms_pages.insert_one({"slug": slug, **p, "updated_at": now_iso()})
+
+    if await db.faqs.count_documents({}) == 0:
+        await db.faqs.insert_many([
+            {"id": new_id(), "question": "How do I book a Battery Vehicle?", "answer": "Register with your mobile OTP, complete Aadhaar verification, select slot & pay online.", "order": 1, "created_at": now_iso()},
+            {"id": new_id(), "question": "Can I cancel my booking?", "answer": "Yes, up to 12 hours before the journey. Refunds are processed within 5 working days.", "order": 2, "created_at": now_iso()},
+            {"id": new_id(), "question": "Are children charged separately?", "answer": "Children below 5 years travel free with a paying adult.", "order": 3, "created_at": now_iso()},
+        ])
+
+    if await db.announcements.count_documents({}) == 0:
+        await db.announcements.insert_one({
+            "id": new_id(), "title": "New Online Booking Portal Live!",
+            "body": "You can now book Battery Vehicle wristbands online with WhatsApp confirmation.",
+            "active": True, "created_at": now_iso(),
+        })
+
+
+@app.on_event("startup")
+async def startup():
+    await seed()
+    logger.info("Seed complete")
+
+
+@app.on_event("shutdown")
+async def shutdown():
+    client.close()
+
+
+app.include_router(api)
 
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
+    allow_origins=os.environ.get("CORS_ORIGINS", "*").split(","),
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
-logger = logging.getLogger(__name__)
-
-@app.on_event("shutdown")
-async def shutdown_db_client():
-    client.close()
