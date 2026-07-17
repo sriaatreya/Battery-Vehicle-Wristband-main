@@ -22,10 +22,10 @@ export default function Sidebar({ collapsed, setCollapsed }) {
           <div className="flex items-center gap-2 leading-tight">
             <BrandLogo size={36} />
             <div>
-              <div className="font-serif-heritage text-lg text-[#FFE8C9]" data-testid="sidebar-temple-name">
+              <div className="font-serif-heritage text-lg text-[#FFE8C9] leading-tight" data-testid="sidebar-temple-name">
                 Temple ERP
               </div>
-              <div className="text-[10px] tracking-widest uppercase text-white/50">Battery Vehicle · Wristband</div>
+              <div className="text-[10px] tracking-widest uppercase text-white/50 mt-0.5">Battery Vehicle · Wristband</div>
             </div>
           </div>
         ) : (

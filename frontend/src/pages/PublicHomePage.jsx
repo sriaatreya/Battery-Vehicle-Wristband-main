@@ -32,11 +32,16 @@ export default function PublicHomePage() {
         <div className="absolute inset-0 bg-gradient-to-br from-[#0b1f19]/85 via-[#1a0f0f]/55 to-[#D03D29]/40"/>
         <div className="relative z-10 max-w-6xl mx-auto px-6 py-16 grid grid-cols-1 md:grid-cols-2 gap-10 items-center w-full">
           <div className="text-white">
-            <div className="flex items-center gap-3 mb-4">
-              <BrandLogo size={64} />
-              <div className="text-xs tracking-[0.3em] uppercase text-white/80">{brand.temple_name}</div>
+            <div className="flex items-center gap-4 mb-4">
+              <div className="w-16 h-16 rounded-full bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-center">
+                <BrandLogo size={44} />
+              </div>
+              <div>
+                <div className="font-serif-heritage text-3xl leading-none text-[#FFE8C9]">{brand.temple_name}</div>
+                <div className="text-[11px] tracking-[0.35em] uppercase text-white/70 mt-2">{brand.tagline}</div>
+              </div>
             </div>
-            <h1 className="font-serif-heritage text-5xl lg:text-6xl leading-tight mt-3">
+            <h1 className="font-serif-heritage text-5xl lg:text-6xl leading-tight mt-6">
               {brand.hero_title}
             </h1>
             <p className="mt-4 text-white/85 text-base max-w-lg leading-relaxed">
