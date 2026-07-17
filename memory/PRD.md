@@ -1,84 +1,60 @@
-# Battery Vehicle Wristband Management System — PRD
+# Battery Vehicle Wristband ERP + CMS — PRD
 
 ## Original Problem Statement
-Enterprise ERP + CMS platform for Temple Administration to manage Battery Vehicle bookings, Wristband issuance, QR verification, online payments, counter operations, stock management, protocol bookings, and driver verification. Supports Super Admin, Admin, Counter Operator, Manager, Driver, Protocol Officer & Devotee roles.
+Enterprise ERP + CMS for Temple Administration managing Battery Vehicle bookings, Wristband issuance, QR verification, online payments, counter operations, protocol booking, and driver verification. Supports Super Admin, Admin, Counter Operator, Manager, Driver, Protocol Officer & Devotee.
 
-## User Choices (Iteration 1)
-- Stack: React + FastAPI + MongoDB (Azure SQL deferred; APIs abstracted for future migration)
-- Scope: Full system including CMS
-- Integrations: **All MOCKED** — Payment, WhatsApp, OTP (`123456`), Aadhaar OCR
-- Zebra HC100 Printer: Browser HTML preview matching wristband sizes (S 17.1cm / M 18.7cm / L 21.3cm / XL 24.1cm)
-- Reports: A4 printable
-- Mobile Apps: Responsive PWA (Driver + Protocol Officer + Devotee)
-- Design: Temple heritage + enterprise ERP (Kumkum red / temple green / saffron palette, ChatGPT-style dark sidebar, IBM Plex + Cormorant Garamond fonts)
+## Architecture (Current)
+- **Frontend**: React 19 + React Router 7 + Tailwind + Recharts + html5-qrcode + sonner
+- **Backend**: FastAPI + Motor (MongoDB) + JWT/bcrypt + qrcode
+- **Auth**: **httpOnly cookies + CSRF token** (X-CSRF-Token header echo). Legacy `Authorization: Bearer` still accepted for server-to-server clients.
+- **Aadhaar OCR**: **Real Gemini 2.5 Flash Vision** via Emergent LLM key (`EMERGENT_LLM_KEY`)
+- **WhatsApp / Payment**: Pluggable services in `/app/backend/integrations.py`. Auto-activate when Twilio/Razorpay env keys are provided; otherwise transparent mock mode.
 
-## Architecture
-- **Backend** (`/app/backend`): FastAPI + Motor (async MongoDB) + JWT/bcrypt auth + qrcode
-- **Frontend** (`/app/frontend`): React 19 + React Router 7 + Recharts + html5-qrcode + Sonner toasts + custom design system (index.css)
-- **Auth**: Email/password JWT for staff; Mobile OTP for devotees; RBAC via `require_roles()`
-- **Zebra HC100**: `WristbandPreview` component renders scaled HTML with size classes for CSS print
+## Integrations (env-driven)
+| Service | Real Provider | Env vars | Current Mode |
+|---|---|---|---|
+| WhatsApp | Twilio WhatsApp Business API | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_WHATSAPP_FROM` | Mock (log only) |
+| Payment | Razorpay | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | Mock |
+| Aadhaar OCR | Gemini 2.5 Flash | `EMERGENT_LLM_KEY` | **REAL** |
 
-## User Personas
-1. Super Admin — Full control; users, RBAC, config, reports, CMS
-2. Admin — Ops monitoring, approvals, reports
-3. Counter Operator — Spot booking, payment collection, printing, DCR
-4. Manager — Protocol & reprint approvals, cancellations
-5. Driver — QR wristband scanning (UP/DOWN), trip history (PWA)
-6. Protocol Officer — Protocol booking requests (PWA)
-7. Devotee — OTP register, Aadhaar upload, book journey, e-ticket
+`GET /api/integrations/status` returns the runtime status.
 
-## What's Implemented (Iteration 1 · Jan 2026)
-### Backend
-- Auth: staff login, devotee OTP send/verify (`123456`), `/auth/me`, RBAC
-- Users CRUD (super_admin only)
-- Config CRUD: counters, journey slots, shifts, vehicles, routes, wristband colors, fares, quotas
-- Booking lifecycle: online booking, spot booking, payment collect, print, cancel, wristband endpoint w/ QR PNG
-- Protocol Officer requests → Manager approval → auto-creates Red wristband booking
-- Reprint request → Manager approval → increments reprint_count
-- QR verification for driver (UP/DOWN with double-use protection & cross-direction checks) + trip logs
-- Stock (idempotent per counter+date) with balance computed
-- DCR (Daily Collection Report) with cash/UPI/card/online + total & difference
-- Reports summary + bookings-by-date + audit logs + WhatsApp mock log
-- CMS pages (homepage/terms/privacy/contact), announcements, news, FAQs, banners, gallery
-- Public endpoints: announcements, banners, news, FAQs, gallery, temple-info
-- Audit logging on all critical actions
-- Auto-seed: 6 users, 4 counters, 12 slots, 3 shifts, 10 vehicles, 7 colors, 5 fares, 4 CMS pages, 3 FAQs, 1 announcement
+## What's Implemented
+### Iteration 1 (MVP)
+- 7 role portals (Super Admin / Admin / Counter Op / Manager / Driver PWA / Protocol Officer PWA / Devotee)
+- Devotee OTP + Aadhaar upload + booking flow + e-ticket
+- Counter Operator spot booking + wristband print (Zebra HC100 sizes: S 17.1cm / M 18.7cm / L 21.3cm / XL 24.1cm)
+- Manager Reprint & Protocol approval queues
+- Driver PWA with camera + manual QR entry (UP/DOWN with reuse protection)
+- Super Admin: users, counters, slots, shifts, vehicles, routes, wristband colors, fares, quotas, stock, DCR
+- Reports & Analytics (A4 print), Audit Logs, WhatsApp Center, Notifications
+- CMS: homepage/terms/privacy/contact + Announcements/News/FAQs/Banners/Gallery
+- Public homepage with dynamic CMS content
 
-### Frontend
-- Public homepage (`/`) — hero, announcements, wristband colors, FAQs, gallery, contact footer
-- Staff login (`/login`) with 6 quick-access buttons
-- Sidebar-based ERP shell (`/app/*`) with 25+ menu items, role-based menus, collapsible
-- Dashboard — 8 stat cards + Bookings trend chart + Journey type bar chart
-- All CRUD pages (counters, slots, shifts, vehicles, routes, colors, fares, quotas, users)
-- Bookings list with search
-- Counter Operator dashboard + Spot Booking form
-- Print Wristband page with Zebra HC100 preview (4 sizes) + payment collection + reprint request
-- Reprint & Protocol approval queues (Manager)
-- Reports page in A4 print format
-- Stock & DCR management pages
-- Audit Logs, WhatsApp Center, Notifications, System Config, CMS
-- Devotee OTP login → Profile (Aadhaar mock OCR upload) → Book Journey → My Trips → E-Ticket
-- Driver PWA (`/driver`) — camera + manual QR entry, UP/DOWN toggle, trip history
-- Protocol Officer PWA (`/protocol-officer`) — request form + status history
+### Iteration 2 (Hardening)
+- ✅ **JWT → httpOnly cookies + CSRF token** (double-submit pattern with `secrets.compare_digest`)
+- ✅ **Real Aadhaar OCR via Gemini 2.5 Flash** (with 5MB image guard + MIME validation)
+- ✅ **Twilio WhatsApp** structure (env-based enable)
+- ✅ **Razorpay payment** with `/api/payment/order` + `/api/payment/verify` (env-based enable, logs warning when mock mode is used)
+- ✅ CORS reworked for credentialed requests (`allow_origin_regex` when `CORS_ORIGINS=*`)
+- ✅ Circular import removed (`database.py` module)
+- ✅ `seed()` split into `_seed_users / _seed_counters_and_slots / _seed_config / _seed_cms`
+- ✅ React hook dependencies cleaned across 6 files (useCallback / useMemo)
 
-## Test Results (Iteration 1)
-- Backend: 25/26 pytest passing → fixed stock endpoint KeyError → **26/26 now passing**
-- Frontend: 100% of tested flows pass (role routing, dashboards, devotee flow, driver PWA, protocol PWA, homepage)
+## Test Results
+- Iteration 1: 26/26 backend + 100% frontend flows
+- Iteration 2: **39/39 backend** (26 regression + 13 new) + 100% frontend flows
 
 ## Backlog / P1
-- Real integrations: Razorpay/Stripe, Twilio WhatsApp, Aadhaar OCR, physical Zebra HC100 SDK
-- Backup & Restore module (settings placeholder exists)
-- Advanced quota enforcement at booking time
-- Multi-language (Telugu/Tamil/Hindi/English) toggle on public site
-- Devotee bulk group booking (5/10/20/50/100 wristbands in one click)
-- Real-time notifications via SignalR/WebSocket
-- Vehicle → Driver assignment UI
-- Push-notification for driver on new manifest
-- Full Backup/Restore CLI tool
-- Azure SQL migration layer if user provides connection string later
+- Add real Twilio/Razorpay credentials to `.env` to go live on WhatsApp + payments
+- Backup & Restore module
+- Group Wristband Booking (5/10/20/50/100 in one click)
+- Real-time driver manifest via WebSocket
+- Multi-language public site (Telugu/Tamil/Hindi/English)
+- Move `server.py` into router modules (`auth`, `bookings`, `config`, `cms`, `reports`) — file is 1116 lines
 
 ## Next Actions
-1. Optional integrations rollout (Razorpay, Twilio, real OCR)
-2. Backup & Restore feature
-3. Group booking one-click for large families/pilgrimages
-4. Refine mobile UX for slower devices
+1. Provide Twilio + Razorpay keys to activate live WhatsApp & payments
+2. Group Booking one-click flow
+3. Backup & Restore
+4. Router-based refactor of server.py

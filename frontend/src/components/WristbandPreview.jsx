@@ -18,7 +18,10 @@ export default function WristbandPreview({ data, size = "medium" }) {
       <div className="band-color-strip" style={{ background: b.wristband_color }} />
       <div className="flex-1 flex items-stretch">
         <div className="flex-1 px-3 py-1.5 leading-tight flex flex-col justify-center border-r border-dashed border-gray-300">
-          <div className="text-[9px] uppercase tracking-widest text-gray-500">{data.temple_name}</div>
+          <div className="flex items-center gap-1.5">
+            <img src="/logo512.png" alt="" style={{ width: 14, height: 14, objectFit: "contain" }} />
+            <div className="text-[9px] uppercase tracking-widest text-gray-500">{data.temple_name}</div>
+          </div>
           <div className="text-[13px] font-bold text-black mt-0.5 truncate">{b.devotee_name || "Devotee"}</div>
           <div className="text-[10px] text-gray-700 mt-0.5">
             <span className="font-mono-erp">{b.transaction_id}</span> · {b.journey_date} · {data.slot_time}

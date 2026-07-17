@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import axios from "axios";
+import BrandLogo from "@/components/BrandLogo";
 import { ArrowRight, Sparkles, QrCode, Bus, ChevronRight, MapPin, Phone, Mail } from "lucide-react";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
@@ -26,7 +27,10 @@ export default function PublicHomePage() {
         <div className="absolute inset-0 bg-gradient-to-br from-[#1B4332ee] via-[#3d1a1a99] to-[#D03D2988]"/>
         <div className="relative z-10 max-w-6xl mx-auto px-6 py-16 grid grid-cols-1 md:grid-cols-2 gap-10 items-center w-full">
           <div className="text-white">
-            <div className="text-xs tracking-[0.3em] uppercase text-white/80">{info.temple_name || "Temple Administration"}</div>
+            <div className="flex items-center gap-3 mb-4">
+              <BrandLogo size={64} />
+              <div className="text-xs tracking-[0.3em] uppercase text-white/80">{info.temple_name || "Temple Administration"}</div>
+            </div>
             <h1 className="font-serif-heritage text-5xl lg:text-7xl leading-none mt-3">
               Book your<br/>Battery Vehicle<br/>Wristband
             </h1>
@@ -140,7 +144,10 @@ export default function PublicHomePage() {
       <footer className="bg-[#1B1917] text-[#EDE7DE] py-14 mt-10">
         <div className="max-w-6xl mx-auto px-6 grid grid-cols-1 md:grid-cols-3 gap-8">
           <div>
-            <div className="font-serif-heritage text-3xl text-[#FFE8C9]">{info.temple_name}</div>
+            <div className="flex items-center gap-3 mb-3">
+              <BrandLogo size={44} />
+              <div className="font-serif-heritage text-3xl text-[#FFE8C9]">{info.temple_name}</div>
+            </div>
             <p className="text-white/60 text-sm mt-2 max-w-sm">Official Battery Vehicle booking portal. Enterprise ERP + CMS by Temple Administration.</p>
           </div>
           <div>

@@ -3,6 +3,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useNavigate, Link } from "react-router-dom";
 import api from "@/lib/api";
 import { toast, Toaster } from "sonner";
+import BrandLogo from "@/components/BrandLogo";
 import { LogOut, User, Calendar, Ticket, CheckCircle2, Upload, IdCard, QrCode } from "lucide-react";
 import { StatusPill } from "@/components/ui-bits";
 
@@ -67,10 +68,13 @@ export default function DevoteeHome() {
     <div className="min-h-screen bg-[var(--bv-bg)]">
       <div className="max-w-md mx-auto bg-white min-h-screen shadow-xl">
         <header className="p-4 flex items-center justify-between border-b border-[var(--bv-border)] sticky top-0 bg-white/95 backdrop-blur-xl z-10">
-          <div>
-            <div className="bv-label-mini text-[var(--bv-primary)]">Devotee Portal</div>
-            <div className="font-serif-heritage text-xl leading-none" data-testid="devotee-name-display">{profile?.name || "Namaste"}</div>
-            <div className="text-[10px] text-[var(--bv-ink-muted)] font-mono-erp">{profile?.mobile}</div>
+          <div className="flex items-center gap-3">
+            <BrandLogo size={40} />
+            <div>
+              <div className="bv-label-mini text-[var(--bv-primary)]">Devotee Portal</div>
+              <div className="font-serif-heritage text-xl leading-none" data-testid="devotee-name-display">{profile?.name || "Namaste"}</div>
+              <div className="text-[10px] text-[var(--bv-ink-muted)] font-mono-erp">{profile?.mobile}</div>
+            </div>
           </div>
           <button data-testid="devotee-logout" onClick={() => { logout(); nav("/"); }} className="text-[var(--bv-ink-muted)] p-2"><LogOut size={16}/></button>
         </header>

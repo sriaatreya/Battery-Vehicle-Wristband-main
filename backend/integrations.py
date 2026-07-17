@@ -127,7 +127,8 @@ class PaymentService:
             except Exception as e:
                 logger.warning(f"Razorpay verify failed: {e}")
                 return False
-        # Mock: accept anything for demo
+        # Mock: accept anything for demo — log warning so prod misconfig is loud
+        logger.warning("PaymentService.verify_signature: MOCK MODE ACTIVE — set RAZORPAY_KEY_ID/SECRET for real verification")
         return True
 
 
@@ -144,6 +145,11 @@ class AadhaarOcrService:
         # Validate mime
         if mime_type not in ("image/jpeg", "image/png", "image/webp"):
             return {"error": "Unsupported image format. Use JPEG/PNG/WEBP.", "aadhaar_name": "", "aadhaar_no": ""}
+
+        # Guard against oversized uploads before base64 (Gemini has payload limits)
+        MAX_BYTES = 5 * 1024 * 1024
+        if len(image_bytes) > MAX_BYTES:
+            return {"error": f"Image too large ({len(image_bytes)} bytes). Max {MAX_BYTES}.", "aadhaar_name": "", "aadhaar_no": ""}
 
         try:
             from emergentintegrations.llm.chat import LlmChat, UserMessage, ImageContent

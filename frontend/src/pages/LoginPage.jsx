@@ -3,6 +3,7 @@ import { useNavigate, Link } from "react-router-dom";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
 import { formatApiError } from "@/lib/api";
+import BrandLogo from "@/components/BrandLogo";
 import { LogIn, Shield } from "lucide-react";
 
 export default function LoginPage() {
@@ -42,8 +43,14 @@ export default function LoginPage() {
         <div className="absolute inset-0 bg-gradient-to-br from-[#1B4332cc] via-[#3d1a1acc] to-[#D03D29aa]" />
         <div className="relative z-10 p-16 flex flex-col justify-between text-white w-full">
           <div>
-            <div className="text-xs tracking-[0.3em] uppercase text-white/70">Temple Administration</div>
-            <div className="font-serif-heritage text-6xl mt-3 leading-none">Battery Vehicle<br/>Wristband ERP</div>
+            <div className="flex items-center gap-3 mb-4">
+              <BrandLogo size={56} />
+              <div>
+                <div className="text-xs tracking-[0.3em] uppercase text-white/70">Temple Administration</div>
+                <div className="font-serif-heritage text-3xl leading-none">Battery Vehicle</div>
+              </div>
+            </div>
+            <div className="font-serif-heritage text-6xl mt-3 leading-none">Wristband ERP</div>
           </div>
           <div>
             <p className="text-white/80 text-sm max-w-md leading-relaxed">
@@ -61,6 +68,10 @@ export default function LoginPage() {
       <div className="flex-1 flex items-center justify-center p-8 bg-[var(--bv-bg)]">
         <div className="w-full max-w-md bv-fade-up">
           <div className="mb-8">
+            <div className="flex items-center gap-2 mb-3 lg:hidden">
+              <BrandLogo size={44} />
+              <span className="font-serif-heritage text-2xl">Temple ERP</span>
+            </div>
             <div className="bv-label-mini text-[var(--bv-primary)]">Staff Portal</div>
             <h1 className="font-serif-heritage text-4xl mt-1">Sign in to continue</h1>
             <p className="text-sm text-[var(--bv-ink-muted)] mt-2">

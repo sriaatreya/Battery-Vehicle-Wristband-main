@@ -3,6 +3,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useNavigate } from "react-router-dom";
 import api from "@/lib/api";
 import { toast, Toaster } from "sonner";
+import BrandLogo from "@/components/BrandLogo";
 import { LogOut, ShieldCheck, Plus, Clock, CheckCircle, XCircle } from "lucide-react";
 import { StatusPill } from "@/components/ui-bits";
 
@@ -44,9 +45,12 @@ export default function ProtocolOfficerApp() {
     <div className="min-h-screen bg-[var(--bv-bg)]">
       <div className="max-w-md mx-auto bg-white min-h-screen shadow-2xl pb-24">
         <header className="p-4 flex items-center justify-between border-b border-[var(--bv-border)] sticky top-0 bg-white/95 backdrop-blur-xl z-10">
-          <div>
-            <div className="bv-label-mini">Protocol Officer</div>
-            <div className="font-serif-heritage text-xl leading-none">{user?.name}</div>
+          <div className="flex items-center gap-3">
+            <BrandLogo size={40} />
+            <div>
+              <div className="bv-label-mini">Protocol Officer</div>
+              <div className="font-serif-heritage text-xl leading-none">{user?.name}</div>
+            </div>
           </div>
           <button data-testid="protocol-logout" onClick={() => { logout(); nav("/login"); }} className="text-[var(--bv-ink-muted)] p-2">
             <LogOut size={16} />

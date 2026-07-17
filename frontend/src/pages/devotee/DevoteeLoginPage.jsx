@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import api from "@/lib/api";
 import { toast, Toaster } from "sonner";
+import BrandLogo from "@/components/BrandLogo";
 import { Phone, KeyRound, ArrowLeft } from "lucide-react";
 import { Link } from "react-router-dom";
 
@@ -46,8 +47,14 @@ export default function DevoteeLoginPage() {
           <Link to="/" className="flex items-center gap-1 text-xs text-[var(--bv-ink-muted)] mb-4" data-testid="devotee-back-home">
             <ArrowLeft size={12}/> Home
           </Link>
-          <div className="bv-label-mini text-[var(--bv-primary)]">Devotee Portal</div>
-          <h1 className="font-serif-heritage text-3xl mb-1">Book your darshan</h1>
+          <div className="flex items-center gap-2 mb-2">
+            <BrandLogo size={44} />
+            <div>
+              <div className="bv-label-mini text-[var(--bv-primary)]">Devotee Portal</div>
+              <div className="font-serif-heritage text-xl leading-none">Temple ERP</div>
+            </div>
+          </div>
+          <h1 className="font-serif-heritage text-3xl mb-1 mt-4">Book your darshan</h1>
           <p className="text-sm text-[var(--bv-ink-muted)] mb-6">Sign in with your mobile number and OTP to book the Battery Vehicle.</p>
 
           {step === 1 && (

@@ -1,5 +1,6 @@
 import React from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import BrandLogo from "@/components/BrandLogo";
 import {
   LayoutDashboard, Ticket, Store, Users, ShieldCheck, Clock, Boxes, Bus,
   QrCode, Printer, RotateCcw, Package, IndianRupee, BarChart3, Bell,
@@ -72,13 +73,18 @@ export default function Sidebar({ collapsed, setCollapsed }) {
       className={`bv-sidebar h-screen sticky top-0 flex flex-col transition-[width] duration-200 ${collapsed ? "w-16" : "w-64"}`}
     >
       <div className="px-4 py-4 border-b border-white/5 flex items-center justify-between">
-        {!collapsed && (
-          <div className="leading-tight">
-            <div className="font-serif-heritage text-lg text-[#FFE8C9]" data-testid="sidebar-temple-name">
-              Temple ERP
+        {!collapsed ? (
+          <div className="flex items-center gap-2 leading-tight">
+            <BrandLogo size={36} />
+            <div>
+              <div className="font-serif-heritage text-lg text-[#FFE8C9]" data-testid="sidebar-temple-name">
+                Temple ERP
+              </div>
+              <div className="text-[10px] tracking-widest uppercase text-white/50">Battery Vehicle · Wristband</div>
             </div>
-            <div className="text-[10px] tracking-widest uppercase text-white/50">Battery Vehicle · Wristband</div>
           </div>
+        ) : (
+          <BrandLogo size={32} />
         )}
         <button
           data-testid="sidebar-collapse-btn"

@@ -4,6 +4,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useNavigate } from "react-router-dom";
 import api from "@/lib/api";
 import { toast } from "sonner";
+import BrandLogo from "@/components/BrandLogo";
 import { QrCode, LogOut, RefreshCcw, Camera, CameraOff, ArrowUp, ArrowDown, Clock } from "lucide-react";
 import { Toaster } from "sonner";
 
@@ -77,9 +78,12 @@ export default function DriverApp() {
     <div className="min-h-screen bg-[#0F1310] text-white">
       <div className="max-w-md mx-auto bg-[#141814] min-h-screen relative pb-24">
         <header className="p-4 flex items-center justify-between border-b border-white/5 sticky top-0 bg-[#141814]/95 backdrop-blur-xl z-10">
-          <div>
-            <div className="text-[10px] tracking-widest uppercase text-white/50">Driver Terminal</div>
-            <div className="font-serif-heritage text-xl leading-none" data-testid="driver-name">{user?.name}</div>
+          <div className="flex items-center gap-3">
+            <BrandLogo size={36} />
+            <div>
+              <div className="text-[10px] tracking-widest uppercase text-white/50">Driver Terminal</div>
+              <div className="font-serif-heritage text-xl leading-none" data-testid="driver-name">{user?.name}</div>
+            </div>
           </div>
           <button data-testid="driver-logout" onClick={() => { logout(); nav("/login"); }} className="text-white/60 hover:text-white p-2">
             <LogOut size={16} />
