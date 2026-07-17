@@ -147,7 +147,7 @@ export default function BrandingPage() {
 
           {/* Wristband typography */}
           <div className="pt-4 mt-4 border-t border-[var(--bv-border)]">
-            <div className="bv-label-mini text-[var(--bv-primary)] mb-3">Printed Wristband · Logo & Text Size</div>
+            <div className="bv-label-mini text-[var(--bv-primary)] mb-3">Printed Wristband · Layout & Typography</div>
             <div className="grid grid-cols-2 gap-3">
               <Field label={`Logo Size (${b.wristband_logo_size || 14}px)`}>
                 <input
@@ -175,6 +175,60 @@ export default function BrandingPage() {
                   <span className="text-[10px] text-[var(--bv-ink-muted)]">px · temple-name line on wristband</span>
                 </div>
               </Field>
+              <Field label={`Devotee Name Size (${b.wristband_devotee_font_size || 13}px)`}>
+                <input
+                  type="range" min="10" max="22" step="1"
+                  value={b.wristband_devotee_font_size || 13}
+                  onChange={(e) => setB({...b, wristband_devotee_font_size: parseInt(e.target.value, 10)})}
+                  className="w-full"
+                  data-testid="branding-wristband-devotee-font-size"
+                />
+                <div className="flex items-center gap-2 mt-1">
+                  <input type="number" min="10" max="22" className="bv-input w-20 font-mono-erp" value={b.wristband_devotee_font_size || 13} onChange={(e) => setB({...b, wristband_devotee_font_size: parseInt(e.target.value, 10) || 13})}/>
+                  <span className="text-[10px] text-[var(--bv-ink-muted)]">px · large bold devotee name</span>
+                </div>
+              </Field>
+              <Field label={`QR Code Size (${b.wristband_qr_size || 70}px)`}>
+                <input
+                  type="range" min="50" max="110" step="1"
+                  value={b.wristband_qr_size || 70}
+                  onChange={(e) => setB({...b, wristband_qr_size: parseInt(e.target.value, 10)})}
+                  className="w-full"
+                  data-testid="branding-wristband-qr-size"
+                />
+                <div className="flex items-center gap-2 mt-1">
+                  <input type="number" min="50" max="110" className="bv-input w-20 font-mono-erp" value={b.wristband_qr_size || 70} onChange={(e) => setB({...b, wristband_qr_size: parseInt(e.target.value, 10) || 70})}/>
+                  <span className="text-[10px] text-[var(--bv-ink-muted)]">px · QR square on wristband</span>
+                </div>
+              </Field>
+              <Field label="QR Code Position">
+                <select
+                  className="bv-input"
+                  value={b.wristband_qr_position || "right"}
+                  onChange={(e) => setB({...b, wristband_qr_position: e.target.value})}
+                  data-testid="branding-wristband-qr-position"
+                >
+                  <option value="right">Right (default)</option>
+                  <option value="left">Left</option>
+                </select>
+                <span className="text-[10px] text-[var(--bv-ink-muted)]">side of the wristband where the QR prints</span>
+              </Field>
+              <Field label={`Colour Strip Width (${b.wristband_color_strip_width || 22}px)`}>
+                <input
+                  type="range" min="6" max="48" step="1"
+                  value={b.wristband_color_strip_width || 22}
+                  onChange={(e) => setB({...b, wristband_color_strip_width: parseInt(e.target.value, 10)})}
+                  className="w-full"
+                  data-testid="branding-wristband-color-strip-width"
+                />
+                <div className="flex items-center gap-2 mt-1">
+                  <input type="number" min="6" max="48" className="bv-input w-20 font-mono-erp" value={b.wristband_color_strip_width || 22} onChange={(e) => setB({...b, wristband_color_strip_width: parseInt(e.target.value, 10) || 22})}/>
+                  <span className="text-[10px] text-[var(--bv-ink-muted)]">px · vertical journey-colour band</span>
+                </div>
+              </Field>
+            </div>
+            <div className="text-[11px] text-[var(--bv-ink-muted)] mt-2">
+              💡 Visit <b>Wristband Printer Setup</b> in the sidebar to preview these settings on a sample wristband before printing.
             </div>
           </div>
         </div>

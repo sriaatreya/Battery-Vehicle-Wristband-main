@@ -19,6 +19,10 @@ const DEFAULTS = {
   footer_copyright: "© 2026 Shri Mata Vaishno Devi Shrine Board · Battery Vehicle Wristband ERP",
   wristband_logo_size: 14,
   wristband_temple_name_size: 9,
+  wristband_devotee_font_size: 13,
+  wristband_qr_size: 70,
+  wristband_qr_position: "right",
+  wristband_color_strip_width: 22,
 };
 
 export function BrandingProvider({ children }) {

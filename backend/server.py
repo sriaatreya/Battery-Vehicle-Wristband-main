@@ -1342,6 +1342,10 @@ class BrandingUpdate(BaseModel):
     footer_copyright: Optional[str] = None
     wristband_logo_size: Optional[int] = Field(default=None, ge=8, le=28)
     wristband_temple_name_size: Optional[int] = Field(default=None, ge=7, le=18)
+    wristband_devotee_font_size: Optional[int] = Field(default=None, ge=10, le=22)
+    wristband_qr_size: Optional[int] = Field(default=None, ge=50, le=110)
+    wristband_qr_position: Optional[str] = Field(default=None, pattern="^(left|right)$")
+    wristband_color_strip_width: Optional[int] = Field(default=None, ge=6, le=48)
 
 
 @api.get("/branding")
@@ -1362,6 +1366,10 @@ async def get_branding():
         "footer_copyright": doc.get("footer_copyright") or f"© {datetime.now(timezone.utc).year} Shri Mata Vaishno Devi Shrine Board · Battery Vehicle Wristband ERP",
         "wristband_logo_size": int(doc.get("wristband_logo_size") or 14),
         "wristband_temple_name_size": int(doc.get("wristband_temple_name_size") or 9),
+        "wristband_devotee_font_size": int(doc.get("wristband_devotee_font_size") or 13),
+        "wristband_qr_size": int(doc.get("wristband_qr_size") or 70),
+        "wristband_qr_position": doc.get("wristband_qr_position") or "right",
+        "wristband_color_strip_width": int(doc.get("wristband_color_strip_width") or 22),
     }
 
 
