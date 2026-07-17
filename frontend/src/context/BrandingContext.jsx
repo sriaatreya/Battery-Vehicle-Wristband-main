@@ -1,0 +1,25 @@
+import React, { createContext, useContext, useEffect, useState } from "react";
+import axios from "axios";
+
+const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+const Ctx = createContext(null);
+
+const DEFAULTS = {
+  temple_name: "Temple Administration",
+  tagline: "Battery Vehicle · Wristband ERP",
+  logo_url: "/logo512.png",
+  primary_color: "#D03D29",
+  contact_phone: "1800-000-000",
+  contact_email: "info@temple.gov.in",
+  address: "Temple Administration Office",
+};
+
+export function BrandingProvider({ children }) {
+  const [branding, setBranding] = useState(DEFAULTS);
+  useEffect(() => {
+    axios.get(`${API}/branding`).then((r) => setBranding({ ...DEFAULTS, ...r.data })).catch(() => { /* keep defaults */ });
+  }, []);
+  return <Ctx.Provider value={branding}>{children}</Ctx.Provider>;
+}
+
+export const useBranding = () => useContext(Ctx) || DEFAULTS;

@@ -73,7 +73,7 @@ export default function ProtocolOfficerApp() {
               <div className="text-xs text-[var(--bv-ink-muted)] mt-1">Submissions require Manager approval.</div>
             </div>
             <Input label="Devotee Name" testId="proto-name" value={form.devotee_name} onChange={(v) => setForm({...form, devotee_name: v})} required />
-            <Input label="Mobile Number" testId="proto-mobile" value={form.mobile} onChange={(v) => setForm({...form, mobile: v})} required />
+            <Input label="Mobile Number (10 digits)" testId="proto-mobile" value={form.mobile} onChange={(v) => setForm({...form, mobile: v.replace(/\D/g, "").slice(0, 10)})} required inputMode="numeric" pattern="[0-9]{10}" maxLength={10} />
             <Input label="Aadhaar Number" testId="proto-aadhaar" value={form.aadhaar_no} onChange={(v) => setForm({...form, aadhaar_no: v})} />
             <Input label="Journey Date" type="date" value={form.journey_date} onChange={(v) => setForm({...form, journey_date: v})} required />
             <div>
@@ -84,6 +84,13 @@ export default function ProtocolOfficerApp() {
               </select>
             </div>
             <Input label="Persons" type="number" value={form.num_persons} onChange={(v) => setForm({...form, num_persons: v})} />
+            <div>
+              <label className="bv-label-mini block mb-1">Type</label>
+              <select data-testid="proto-journey-type" className="bv-input" value={form.journey_type || "protocol"} onChange={(e) => setForm({...form, journey_type: e.target.value})}>
+                <option value="protocol">Protocol (complimentary)</option>
+                <option value="vip">VIP (paid at counter)</option>
+              </select>
+            </div>
             <Input label="Reference" testId="proto-ref" value={form.reference} onChange={(v) => setForm({...form, reference: v})} />
             <div>
               <label className="bv-label-mini block mb-1">Remarks</label>
@@ -123,9 +130,9 @@ export default function ProtocolOfficerApp() {
   );
 }
 
-const Input = ({ label, value, onChange, type = "text", testId, required }) => (
+const Input = ({ label, value, onChange, type = "text", testId, required, inputMode, pattern, maxLength }) => (
   <div>
     <label className="bv-label-mini block mb-1">{label}{required && " *"}</label>
-    <input data-testid={testId} type={type} className="bv-input" value={value} onChange={(e) => onChange(e.target.value)} required={required}/>
+    <input data-testid={testId} type={type} className="bv-input" value={value} onChange={(e) => onChange(e.target.value)} required={required} inputMode={inputMode} pattern={pattern} maxLength={maxLength}/>
   </div>
 );

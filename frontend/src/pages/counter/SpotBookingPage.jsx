@@ -117,8 +117,19 @@ export default function SpotBookingPage() {
         <Field label={groupMode ? "Group Leader Name" : "Devotee Name"}>
           <input className="bv-input" required value={form.devotee_name} onChange={(e) => setForm({...form, devotee_name: e.target.value})} data-testid="spot-name" />
         </Field>
-        <Field label="Mobile">
-          <input className="bv-input" required value={form.mobile} onChange={(e) => setForm({...form, mobile: e.target.value})} data-testid="spot-mobile" />
+        <Field label="Mobile (10 digits)">
+          <input
+            className="bv-input"
+            required
+            type="tel"
+            inputMode="numeric"
+            pattern="[0-9]{10}"
+            maxLength={10}
+            minLength={10}
+            value={form.mobile}
+            onChange={(e) => setForm({...form, mobile: e.target.value.replace(/\D/g, "").slice(0, 10)})}
+            data-testid="spot-mobile"
+          />
         </Field>
         <Field label="Aadhaar (optional)">
           <input className="bv-input" value={form.aadhaar_no} onChange={(e) => setForm({...form, aadhaar_no: e.target.value})} data-testid="spot-aadhaar" />

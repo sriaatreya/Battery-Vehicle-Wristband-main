@@ -114,8 +114,12 @@ class WristbandColor(BaseModel):
 
 
 class Fare(BaseModel):
-    journey_type: str  # up | down | up_down
-    amount: float
+    journey_type: str  # up | down | up_down | protocol | vip
+    amount: float      # base price (before GST)
+    gst_percent: float = 18.0
+    from_place: Optional[str] = ""
+    to_place: Optional[str] = ""
+    label: Optional[str] = ""
 
 
 class Quota(BaseModel):
@@ -177,6 +181,7 @@ class ProtocolRequest(BaseModel):
     reference: Optional[str] = ""
     remarks: Optional[str] = ""
     num_persons: int = 1
+    journey_type: str = "protocol"  # protocol | vip
 
 
 class ReprintRequest(BaseModel):

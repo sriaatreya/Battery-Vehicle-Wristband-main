@@ -61,7 +61,20 @@ export default function DevoteeLoginPage() {
             <form onSubmit={sendOtp} className="space-y-4">
               <div>
                 <label className="bv-label-mini block mb-1"><Phone size={11} className="inline mr-1"/>Mobile Number</label>
-                <input data-testid="devotee-mobile" required type="tel" pattern="[0-9]{10,15}" className="bv-input" value={mobile} onChange={(e) => setMobile(e.target.value)} />
+                <input
+                  data-testid="devotee-mobile"
+                  required
+                  type="tel"
+                  inputMode="numeric"
+                  pattern="[0-9]{10}"
+                  maxLength={10}
+                  minLength={10}
+                  className="bv-input"
+                  value={mobile}
+                  onChange={(e) => setMobile(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                  placeholder="10-digit mobile"
+                />
+                <div className="text-[10px] text-[var(--bv-ink-muted)] mt-1">Enter exactly 10 digits (no +91 prefix)</div>
               </div>
               <button data-testid="devotee-send-otp" disabled={busy} className="bv-btn-primary w-full">{busy ? "Sending…" : "Send OTP"}</button>
               <div className="text-xs text-center text-[var(--bv-ink-muted)]">Mock demo: OTP is always <span className="font-mono-erp font-semibold">123456</span></div>

@@ -51,6 +51,18 @@ logger = logging.getLogger("wristband-erp")
 TEMPLE_NAME = os.environ.get("TEMPLE_NAME", "Temple Administration")
 
 
+def _validate_mobile(mobile: str) -> str:
+    """Enforce exactly 10 digits (Indian mobile). Strips +91, spaces, dashes."""
+    if not mobile:
+        raise HTTPException(status_code=400, detail="Mobile number is required")
+    m = "".join(c for c in mobile if c.isdigit())
+    if m.startswith("91") and len(m) == 12:
+        m = m[2:]
+    if len(m) != 10 or not m.isdigit():
+        raise HTTPException(status_code=400, detail="Mobile number must be exactly 10 digits")
+    return m
+
+
 # ------------ Helpers ------------
 async def audit(user: dict, action: str, entity: str, entity_id: str = "", details: dict | None = None):
     doc = {
@@ -183,10 +195,7 @@ async def logout(response: Response, current: dict = Depends(get_current_user)):
 
 @api.post("/auth/devotee/send-otp")
 async def send_otp(body: SendOtpRequest):
-    mobile = body.mobile.strip()
-    if not mobile or len(mobile) < 10:
-        raise HTTPException(status_code=400, detail="Invalid mobile number")
-    # Mock OTP - always 123456 for demo
+    mobile = _validate_mobile(body.mobile)
     code = "123456"
     await db.otp_codes.update_one(
         {"mobile": mobile},
@@ -199,7 +208,7 @@ async def send_otp(body: SendOtpRequest):
 
 @api.post("/auth/devotee/verify-otp")
 async def verify_otp(body: VerifyOtpRequest, response: Response):
-    mobile = body.mobile.strip()
+    mobile = _validate_mobile(body.mobile)
     rec = await db.otp_codes.find_one({"mobile": mobile})
     if not rec or rec.get("code") != body.otp:
         raise HTTPException(status_code=401, detail="Invalid OTP")
@@ -361,14 +370,48 @@ _crud_router("quotas", "quotas", Quota)
 # ============================================================
 # BOOKINGS
 # ============================================================
-async def _get_fare(journey_type: str, num_persons: int) -> float:
+async def _get_fare(journey_type: str, num_persons: int):
+    """Returns (total_with_gst, base, gst_amount) rounded to 2 decimals."""
     fare = await db.fares.find_one({"journey_type": journey_type})
-    return float(fare["amount"]) * num_persons if fare else 0.0
+    if not fare:
+        return 0.0, 0.0, 0.0
+    base = float(fare["amount"]) * num_persons
+    gst_pct = float(fare.get("gst_percent", 18) or 0)
+    gst_amt = round(base * gst_pct / 100.0, 2)
+    total = round(base + gst_amt, 2)
+    return total, round(base, 2), gst_amt
 
 
 async def _get_wristband_color(journey_type: str) -> Optional[dict]:
     color = await db.wristband_colors.find_one({"journey_type": journey_type}, {"_id": 0})
     return color
+
+
+async def _enforce_quota(journey_date: str, slot_id: Optional[str], counter_id: Optional[str], journey_type: str, num_persons: int) -> None:
+    """Reject the booking if it would breach a configured quota."""
+    quotas = await db.quotas.find({}, {"_id": 0}).to_list(200)
+    if not quotas:
+        return
+    used_by_date = await db.bookings.count_documents({"journey_date": journey_date, "cancelled": {"$ne": True}})
+    used_by_slot = await db.bookings.count_documents({"journey_date": journey_date, "slot_id": slot_id, "cancelled": {"$ne": True}}) if slot_id else 0
+    used_by_counter = await db.bookings.count_documents({"journey_date": journey_date, "counter_id": counter_id, "cancelled": {"$ne": True}}) if counter_id else 0
+    used_by_type = await db.bookings.count_documents({"journey_date": journey_date, "journey_type": journey_type, "cancelled": {"$ne": True}}) if journey_type in ("vip", "protocol") else 0
+    for q in quotas:
+        # Match: quota.journey_date == None means any date, else must equal
+        if q.get("journey_date") and q["journey_date"] != journey_date:
+            continue
+        cap = int(q.get("count", 0) or 0)
+        if cap <= 0:
+            continue
+        t = q.get("type")
+        if t == "daily" and used_by_date + num_persons > cap:
+            raise HTTPException(status_code=400, detail=f"Daily quota exceeded for {journey_date} (cap {cap})")
+        if t == "slot" and q.get("slot_id") == slot_id and used_by_slot + num_persons > cap:
+            raise HTTPException(status_code=400, detail=f"Slot quota exceeded (cap {cap})")
+        if t == "counter" and q.get("counter_id") == counter_id and used_by_counter + num_persons > cap:
+            raise HTTPException(status_code=400, detail=f"Counter quota exceeded (cap {cap})")
+        if t in ("vip", "protocol") and t == journey_type and used_by_type + num_persons > cap:
+            raise HTTPException(status_code=400, detail=f"{t.upper()} quota exceeded (cap {cap})")
 
 
 @api.post("/bookings")
@@ -378,7 +421,9 @@ async def create_booking(body: BookingCreate, current: dict = Depends(get_curren
     devotee_id = body.devotee_id or (current["id"] if current["role"] == "devotee" else None)
     devotee = await db.devotees.find_one({"id": devotee_id}, {"_id": 0}) if devotee_id else None
 
-    amount = await _get_fare(body.journey_type, body.num_persons)
+    await _enforce_quota(body.journey_date, body.slot_id, body.counter_id, body.journey_type, body.num_persons)
+
+    amount, base_amount, gst_amount = await _get_fare(body.journey_type, body.num_persons)
     color = await _get_wristband_color(body.journey_type)
 
     qr_payload = txn  # keep it simple; driver scans transaction id
@@ -393,6 +438,8 @@ async def create_booking(body: BookingCreate, current: dict = Depends(get_curren
         "journey_type": body.journey_type,
         "num_persons": body.num_persons,
         "amount": amount,
+        "base_amount": base_amount,
+        "gst_amount": gst_amount,
         "payment_mode": body.payment_mode,
         "payment_status": "paid" if body.payment_mode == "online" else "pending",
         "source": body.source,
@@ -434,12 +481,13 @@ async def create_booking(body: BookingCreate, current: dict = Depends(get_curren
 @api.post("/bookings/spot")
 async def spot_booking(body: SpotBookingCreate, current: dict = Depends(require_roles("counter_operator", "admin", "super_admin"))):
     """Counter operator instant booking + payment + wristband."""
+    mobile = _validate_mobile(body.mobile)
     # Find or create devotee
-    devotee = await db.devotees.find_one({"mobile": body.mobile}, {"_id": 0})
+    devotee = await db.devotees.find_one({"mobile": mobile}, {"_id": 0})
     if not devotee:
         devotee = {
             "id": new_id(),
-            "mobile": body.mobile,
+            "mobile": mobile,
             "name": body.devotee_name,
             "aadhaar_no": body.aadhaar_no or "",
             "created_at": now_iso(),
@@ -448,17 +496,21 @@ async def spot_booking(body: SpotBookingCreate, current: dict = Depends(require_
 
     txn = await next_transaction_id()
     color = await _get_wristband_color(body.journey_type)
+    _, base_amount, gst_amount = await _get_fare(body.journey_type, body.num_persons)
+    await _enforce_quota(body.journey_date, body.slot_id, body.counter_id, body.journey_type, body.num_persons)
     doc = {
         "id": new_id(),
         "transaction_id": txn,
         "devotee_id": devotee["id"],
         "devotee_name": body.devotee_name,
-        "devotee_mobile": body.mobile,
+        "devotee_mobile": mobile,
         "journey_date": body.journey_date,
         "slot_id": body.slot_id,
         "journey_type": body.journey_type,
         "num_persons": body.num_persons,
         "amount": body.amount_collected,
+        "base_amount": base_amount,
+        "gst_amount": gst_amount,
         "payment_mode": body.payment_mode,
         "payment_status": "paid",
         "source": "spot",
@@ -481,7 +533,7 @@ async def spot_booking(body: SpotBookingCreate, current: dict = Depends(require_
     await db.bookings.insert_one(dict(doc))
     await audit(current, "spot_booking", "booking", doc["id"], {"txn": txn})
     if body.mobile:
-        await notify_whatsapp(body.mobile, f"Spot booking confirmed. Txn: {txn}", {"txn": txn})
+        await notify_whatsapp(mobile, f"Spot booking confirmed. Txn: {txn}", {"txn": txn})
     doc.pop("_id", None)
     return doc
 
@@ -636,9 +688,11 @@ async def act_reprint(rid: str, body: ApprovalAction, current: dict = Depends(re
 # ============================================================
 @api.post("/protocol-requests")
 async def create_protocol(body: ProtocolRequest, current: dict = Depends(require_roles("protocol_officer", "admin", "super_admin"))):
+    mobile = _validate_mobile(body.mobile)
     doc = {
         "id": new_id(),
         **body.model_dump(),
+        "mobile": mobile,
         "officer_id": current["id"],
         "officer_name": current.get("name"),
         "status": "pending",
@@ -670,10 +724,13 @@ async def act_protocol(pid: str, body: ApprovalAction, current: dict = Depends(r
         {"id": pid},
         {"$set": {"status": status, "manager_id": current["id"], "manager_name": current.get("name"), "remarks": body.remarks or "", "decided_at": now_iso()}},
     )
-    # On approval, create booking
+    # On approval, create booking (PENDING payment — to be collected at counter)
     if status == "approved":
         txn = await next_transaction_id()
-        color = await _get_wristband_color("protocol")
+        journey_type = p.get("journey_type") or "protocol"
+        color = await _get_wristband_color(journey_type)
+        num_persons = int(p.get("num_persons", 1) or 1)
+        amount, base_amount, gst_amount = await _get_fare(journey_type, num_persons)
         doc = {
             "id": new_id(),
             "transaction_id": txn,
@@ -682,17 +739,19 @@ async def act_protocol(pid: str, body: ApprovalAction, current: dict = Depends(r
             "devotee_mobile": p["mobile"],
             "journey_date": p["journey_date"],
             "slot_id": p.get("slot_id"),
-            "journey_type": "protocol",
-            "num_persons": p.get("num_persons", 1),
-            "amount": 0,
-            "payment_mode": "protocol",
-            "payment_status": "paid",
+            "journey_type": journey_type,
+            "num_persons": num_persons,
+            "amount": amount,
+            "base_amount": base_amount,
+            "gst_amount": gst_amount,
+            "payment_mode": "counter",
+            "payment_status": "paid" if amount == 0 else "pending",
             "source": "protocol",
             "counter_id": None,
             "wristband_color": (color or {}).get("hex", "#D00000"),
             "wristband_color_name": (color or {}).get("name", "Red"),
             "qr_data": txn,
-            "status": "paid",
+            "status": "paid" if amount == 0 else "pending",
             "printed_at": None,
             "up_verified_at": None,
             "down_verified_at": None,
@@ -703,7 +762,8 @@ async def act_protocol(pid: str, body: ApprovalAction, current: dict = Depends(r
             "created_at": now_iso(),
         }
         await db.bookings.insert_one(dict(doc))
-        await notify_whatsapp(p["mobile"], f"Protocol booking approved. Txn: {txn}. Please visit protocol counter.", {"txn": txn})
+        payment_note = "No charge — collect wristband at Protocol counter." if amount == 0 else f"Please pay ₹{amount} at Protocol counter to collect wristband."
+        await notify_whatsapp(p["mobile"], f"Protocol booking approved. Txn: {txn}. {payment_note}", {"txn": txn})
     else:
         await notify_whatsapp(p["mobile"], f"Sorry, your protocol request was rejected. Remarks: {body.remarks or ''}")
     await audit(current, f"protocol_{status}", "protocol_request", pid)
@@ -1115,6 +1175,116 @@ async def abstract_report(
 
 
 # ============================================================
+# BRANDING (editable by super admin)
+# ============================================================
+class BrandingUpdate(BaseModel):
+    temple_name: Optional[str] = None
+    tagline: Optional[str] = None
+    logo_url: Optional[str] = None
+    primary_color: Optional[str] = None
+    contact_phone: Optional[str] = None
+    contact_email: Optional[str] = None
+    address: Optional[str] = None
+
+
+@api.get("/branding")
+async def get_branding():
+    doc = await db.settings.find_one({"key": "branding"}, {"_id": 0}) or {}
+    return {
+        "temple_name": doc.get("temple_name") or TEMPLE_NAME,
+        "tagline": doc.get("tagline") or "Battery Vehicle · Wristband ERP",
+        "logo_url": doc.get("logo_url") or "/logo512.png",
+        "primary_color": doc.get("primary_color") or "#D03D29",
+        "contact_phone": doc.get("contact_phone") or "1800-000-000",
+        "contact_email": doc.get("contact_email") or "info@temple.gov.in",
+        "address": doc.get("address") or "Temple Administration Office",
+    }
+
+
+@api.put("/branding")
+async def update_branding(body: BrandingUpdate, current: dict = Depends(require_roles("super_admin"))):
+    update = {k: v for k, v in body.model_dump().items() if v is not None}
+    update["updated_at"] = now_iso()
+    await db.settings.update_one({"key": "branding"}, {"$set": {"key": "branding", **update}}, upsert=True)
+    await audit(current, "update", "branding", "branding", update)
+    return await get_branding()
+
+
+# ============================================================
+# DRIVER / VEHICLE TRIP REPORT
+# ============================================================
+@api.get("/reports/driver-trips")
+async def driver_trip_report(
+    date_from: Optional[str] = None,
+    date_to: Optional[str] = None,
+    driver_id: Optional[str] = None,
+    vehicle_id: Optional[str] = None,
+    current: dict = Depends(require_roles(*ALL_STAFF_ROLES)),
+):
+    """Aggregate trip scans by driver + vehicle + direction (UP/DOWN)."""
+    q = {}
+    if driver_id:
+        q["driver_id"] = driver_id
+    if vehicle_id:
+        q["vehicle_id"] = vehicle_id
+    if date_from and date_to:
+        q["scanned_at"] = {"$gte": date_from, "$lte": f"{date_to}T23:59:59+00:00"}
+    elif date_from:
+        q["scanned_at"] = {"$regex": f"^{date_from}"}
+
+    # aggregate
+    per_driver = {}
+    per_vehicle = {}
+    total_up = 0
+    total_down = 0
+    async for t in db.trip_logs.find(q, {"_id": 0}):
+        did = t.get("driver_id") or "unknown"
+        vid = t.get("vehicle_id") or "unknown"
+        dname = t.get("driver_name") or did[:8]
+        direction = (t.get("direction") or "up").lower()
+
+        # Look up num_persons from linked booking
+        booking = await db.bookings.find_one({"id": t.get("booking_id")}, {"num_persons": 1}) if t.get("booking_id") else None
+        pax = int((booking or {}).get("num_persons", 1))
+
+        per_driver.setdefault(did, {"driver_id": did, "driver_name": dname, "up_trips": 0, "down_trips": 0, "up_pax": 0, "down_pax": 0, "total_trips": 0, "total_pax": 0})
+        d = per_driver[did]
+        d["total_trips"] += 1
+        d["total_pax"] += pax
+        if direction == "up":
+            d["up_trips"] += 1
+            d["up_pax"] += pax
+            total_up += pax
+        else:
+            d["down_trips"] += 1
+            d["down_pax"] += pax
+            total_down += pax
+
+        per_vehicle.setdefault(vid, {"vehicle_id": vid, "up_trips": 0, "down_trips": 0, "up_pax": 0, "down_pax": 0})
+        v = per_vehicle[vid]
+        if direction == "up":
+            v["up_trips"] += 1
+            v["up_pax"] += pax
+        else:
+            v["down_trips"] += 1
+            v["down_pax"] += pax
+
+    # Enrich vehicle codes
+    vehicles = {v["id"]: v for v in await db.vehicles.find({}, {"_id": 0}).to_list(500)}
+    for vid, v in per_vehicle.items():
+        vv = vehicles.get(vid, {})
+        v["vehicle_code"] = vv.get("code", vid[:8])
+
+    return {
+        "totals": {"up_pax": total_up, "down_pax": total_down, "total_pax": total_up + total_down},
+        "per_driver": list(per_driver.values()),
+        "per_vehicle": list(per_vehicle.values()),
+        "generated_at": now_iso(),
+        "filters": {"date_from": date_from, "date_to": date_to, "driver_id": driver_id, "vehicle_id": vehicle_id},
+    }
+
+
+# ============================================================
 # REPORTS
 # ============================================================
 @api.get("/reports/summary")
@@ -1330,14 +1500,29 @@ async def _seed_config():
             {"id": new_id(), "name": "White", "hex": "#F8F9FA", "journey_type": "staff", "description": "Staff", "created_at": now_iso()},
             {"id": new_id(), "name": "Purple", "hex": "#7209B7", "journey_type": "emergency", "description": "Emergency", "created_at": now_iso()},
         ])
-    if await db.fares.count_documents({}) == 0:
-        await db.fares.insert_many([
-            {"id": new_id(), "journey_type": "up", "amount": 50, "created_at": now_iso()},
-            {"id": new_id(), "journey_type": "down", "amount": 50, "created_at": now_iso()},
-            {"id": new_id(), "journey_type": "up_down", "amount": 90, "created_at": now_iso()},
-            {"id": new_id(), "journey_type": "protocol", "amount": 0, "created_at": now_iso()},
-            {"id": new_id(), "journey_type": "vip", "amount": 200, "created_at": now_iso()},
-        ])
+    # Fares — Vaishno Devi Battery Car actual pricing (Bhawan ↔ Ardhkuwari) + 18% GST
+    FARE_DEFAULTS = [
+        {"journey_type": "up", "amount": 325, "gst_percent": 18, "from_place": "Bhawan", "to_place": "Ardhkuwari", "label": "Bhawan → Ardhkuwari"},
+        {"journey_type": "down", "amount": 475, "gst_percent": 18, "from_place": "Ardhkuwari", "to_place": "Bhawan", "label": "Ardhkuwari → Bhawan"},
+        {"journey_type": "up_down", "amount": 800, "gst_percent": 18, "from_place": "Bhawan", "to_place": "Ardhkuwari (round trip)", "label": "Round Trip"},
+        {"journey_type": "protocol", "amount": 0, "gst_percent": 0, "label": "Protocol / Complimentary"},
+        {"journey_type": "vip", "amount": 1000, "gst_percent": 18, "label": "VIP"},
+    ]
+    for f in FARE_DEFAULTS:
+        existing = await db.fares.find_one({"journey_type": f["journey_type"]})
+        if not existing:
+            await db.fares.insert_one({"id": new_id(), **f, "created_at": now_iso()})
+        else:
+            # Migrate legacy amounts + force protocol=0 (complimentary rule)
+            update_fields = {k: v for k, v in f.items() if k not in existing or existing.get(k) in (None, "")}
+            legacy_amounts = {50, 90, 200}
+            if float(existing.get("amount", 0)) in legacy_amounts or (
+                f["journey_type"] == "protocol" and float(existing.get("amount", 0)) != 0
+            ):
+                update_fields["amount"] = f["amount"]
+                update_fields["gst_percent"] = f["gst_percent"]
+            if update_fields:
+                await db.fares.update_one({"id": existing["id"]}, {"$set": update_fields})
     if await db.routes.count_documents({}) == 0:
         await db.routes.insert_one({"id": new_id(), "name": "Main Route", "from_place": "Base Camp", "to_place": "Temple Top", "distance_km": 4.5, "created_at": now_iso()})
     if await db.vehicles.count_documents({}) == 0:

@@ -1,6 +1,7 @@
 import "@/App.css";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider } from "@/context/AuthContext";
+import { BrandingProvider } from "@/context/BrandingContext";
 import { Toaster } from "sonner";
 
 import PublicHomePage from "@/pages/PublicHomePage";
@@ -16,6 +17,8 @@ import ReportsPage from "@/pages/admin/ReportsPage";
 import { StockPage, DCRPage } from "@/pages/admin/StockDcrPages";
 import { WhatsAppPage, NotificationsPage, AuditLogsPage, SystemConfigPage } from "@/pages/admin/SystemPages";
 import BackupRestorePage from "@/pages/admin/BackupRestorePage";
+import BrandingPage from "@/pages/admin/BrandingPage";
+import DriverReportPage from "@/pages/admin/DriverReportPage";
 import DcrPrintPage from "@/pages/admin/DcrPrintPage";
 import AbstractReportPage from "@/pages/admin/AbstractReportPage";
 import CmsPage from "@/pages/admin/CmsPage";
@@ -35,7 +38,8 @@ import ProtocolOfficerApp from "@/pages/pwa/ProtocolOfficerApp";
 function App() {
   return (
     <AuthProvider>
-      <BrowserRouter>
+      <BrandingProvider>
+        <BrowserRouter>
         <Routes>
           {/* Public */}
           <Route path="/" element={<PublicHomePage />} />
@@ -75,6 +79,8 @@ function App() {
             <Route path="dcr" element={<DCRPage />} />
             <Route path="dcr/print" element={<DcrPrintPage />} />
             <Route path="abstract" element={<AbstractReportPage />} />
+            <Route path="driver-report" element={<DriverReportPage />} />
+            <Route path="branding" element={<BrandingPage />} />
             <Route path="qr-verify" element={<QrVerifyPage />} />
             <Route path="whatsapp" element={<WhatsAppPage />} />
             <Route path="notifications" element={<NotificationsPage />} />
@@ -88,6 +94,7 @@ function App() {
         </Routes>
         <Toaster position="top-right" richColors />
       </BrowserRouter>
+      </BrandingProvider>
     </AuthProvider>
   );
 }

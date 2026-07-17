@@ -141,14 +141,24 @@ export const FaresPage = () => (
     testIdPrefix="fares"
     fields={[
       { name: "journey_type", label: "Journey Type", type: "select", required: true, options: [
-        { value: "up", label: "Up" }, { value: "down", label: "Down" },
-        { value: "up_down", label: "Up & Down" }, { value: "protocol", label: "Protocol" }, { value: "vip", label: "VIP" },
+        { value: "up", label: "Up (Bhawan → Ardhkuwari)" },
+        { value: "down", label: "Down (Ardhkuwari → Bhawan)" },
+        { value: "up_down", label: "Up & Down (Round Trip)" },
+        { value: "protocol", label: "Protocol" },
+        { value: "vip", label: "VIP" },
       ]},
-      { name: "amount", label: "Amount (₹)", type: "number", required: true },
+      { name: "label", label: "Label" },
+      { name: "from_place", label: "From" },
+      { name: "to_place", label: "To" },
+      { name: "amount", label: "Base Amount (₹, before GST)", type: "number", required: true },
+      { name: "gst_percent", label: "GST %", type: "number" },
     ]}
     columns={[
-      { key: "journey_type", label: "Journey Type" },
-      { key: "amount", label: "Amount (₹)" },
+      { key: "journey_type", label: "Type" },
+      { key: "label", label: "Label" },
+      { key: "amount", label: "Base ₹" },
+      { key: "gst_percent", label: "GST %" },
+      { key: "amount", label: "With GST", render: (v, r) => `₹${(Number(v || 0) * (1 + Number(r.gst_percent || 0) / 100)).toFixed(2)}` },
     ]}
   />
 );
