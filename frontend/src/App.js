@@ -15,6 +15,7 @@ import { ReprintApprovalPage, ProtocolApprovalPage } from "@/pages/admin/Approva
 import ReportsPage from "@/pages/admin/ReportsPage";
 import { StockPage, DCRPage } from "@/pages/admin/StockDcrPages";
 import { WhatsAppPage, NotificationsPage, AuditLogsPage, SystemConfigPage } from "@/pages/admin/SystemPages";
+import BackupRestorePage from "@/pages/admin/BackupRestorePage";
 import CmsPage from "@/pages/admin/CmsPage";
 import QrVerifyPage from "@/pages/admin/QrVerifyPage";
 import PrintWristbandPage from "@/pages/PrintWristbandPage";
@@ -76,6 +77,7 @@ function App() {
             <Route path="audit" element={<AuditLogsPage />} />
             <Route path="cms" element={<CmsPage />} />
             <Route path="system" element={<SystemConfigPage />} />
+            <Route path="backup" element={<BackupRestorePage />} />
           </Route>
 
           <Route path="*" element={<Navigate to="/" replace />} />

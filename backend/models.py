@@ -140,6 +140,10 @@ class BookingCreate(BaseModel):
     source: str = "online"  # online | counter | spot | protocol
     counter_id: Optional[str] = None
     remarks: Optional[str] = ""
+    # Group booking support
+    is_group: bool = False
+    group_leader_name: Optional[str] = None
+    member_names: Optional[List[str]] = None  # if provided, len == num_persons
 
 
 class SpotBookingCreate(BaseModel):
@@ -153,6 +157,9 @@ class SpotBookingCreate(BaseModel):
     payment_mode: str  # cash | upi | card
     amount_collected: float
     counter_id: str
+    is_group: bool = False
+    group_leader_name: Optional[str] = None
+    member_names: Optional[List[str]] = None
 
 
 class PaymentCollect(BaseModel):

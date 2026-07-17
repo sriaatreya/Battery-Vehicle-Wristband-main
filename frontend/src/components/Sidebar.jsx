@@ -5,7 +5,7 @@ import {
   LayoutDashboard, Ticket, Store, Users, ShieldCheck, Clock, Boxes, Bus,
   QrCode, Printer, RotateCcw, Package, IndianRupee, BarChart3, Bell,
   MessageCircle, FileText, Settings, ScrollText, Server, HardDriveDownload,
-  UserCog, LogOut, ChevronLeft, ChevronRight, Route as RouteIcon, Palette,
+  UserCog, LogOut, ChevronLeft, ChevronRight, Route as RouteIcon, Palette, Database,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 
@@ -35,6 +35,7 @@ const MENUS = {
     { to: "/app/cms", icon: FileText, label: "CMS" },
     { to: "/app/audit", icon: ScrollText, label: "Audit Logs" },
     { to: "/app/system", icon: Server, label: "System Configuration" },
+    { to: "/app/backup", icon: Database, label: "Backup & Restore" },
   ],
   admin: [
     { to: "/app/dashboard", icon: LayoutDashboard, label: "Dashboard" },

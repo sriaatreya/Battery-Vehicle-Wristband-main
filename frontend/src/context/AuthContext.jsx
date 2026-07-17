@@ -35,6 +35,7 @@ export function AuthProvider({ children }) {
   const login = async (email, password) => {
     const { data } = await api.post("/auth/login", { email, password });
     localStorage.setItem("bv_user", JSON.stringify(data.user));
+    if (data.user?.counter_id) localStorage.setItem("bv_counter_id", data.user.counter_id);
     setUser(data.user);
     return data.user;
   };
@@ -49,6 +50,7 @@ export function AuthProvider({ children }) {
   const logout = async () => {
     try { await api.post("/auth/logout"); } catch (e) { /* still clear locally */ }
     localStorage.removeItem("bv_user");
+    localStorage.removeItem("bv_counter_id");
     setUser(null);
   };
 

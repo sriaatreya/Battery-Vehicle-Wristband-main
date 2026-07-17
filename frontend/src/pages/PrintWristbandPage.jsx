@@ -124,15 +124,26 @@ export default function PrintWristbandPage() {
 
       <div className="flex justify-center">
         <div className="p-6 bg-[#F5F1EA] rounded-lg no-print">
-          <div className="bv-label-mini mb-2 text-center">Zebra HC100 Preview — {size}</div>
+          <div className="bv-label-mini mb-2 text-center">
+            Zebra HC100 Preview — {size}
+            {b.is_group && b.num_persons > 1 && <span className="ml-2">· {b.num_persons} wristbands (group)</span>}
+          </div>
           <WristbandPreview data={data} size={size} />
         </div>
       </div>
 
-      {/* Print-only visible band */}
+      {/* Print-only visible bands — N copies for group bookings */}
       <div className="hidden print:block">
-        <div className="flex justify-center pt-8">
-          <WristbandPreview data={data} size={size} />
+        <div className="flex flex-col items-center gap-3 pt-8">
+          {(b.is_group && b.num_persons > 1
+            ? Array.from({ length: b.num_persons }).map((_, idx) => {
+                const memberName = (b.member_names || [])[idx] || (idx === 0 ? (b.group_leader_name || b.devotee_name) : `${b.devotee_name} · Member ${idx + 1}`);
+                return { ...data, booking: { ...b, devotee_name: memberName, transaction_id: `${b.transaction_id}-${String(idx + 1).padStart(2, "0")}` }, serial: `${b.transaction_id}-${idx + 1}` };
+              })
+            : [data]
+          ).map((d, i) => (
+            <WristbandPreview key={i} data={d} size={size} />
+          ))}
         </div>
       </div>
     </div>

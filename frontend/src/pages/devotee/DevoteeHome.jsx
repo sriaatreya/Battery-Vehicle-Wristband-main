@@ -127,8 +127,26 @@ export default function DevoteeHome() {
               </div>
             </div>
             <div>
-              <label className="bv-label-mini block mb-1">Persons</label>
-              <input data-testid="book-persons" type="number" min="1" max="20" className="bv-input" value={book.num_persons} onChange={(e) => setBook({...book, num_persons: e.target.value})}/>
+              <label className="bv-label-mini block mb-1">Persons / Wristbands</label>
+              <div className="flex gap-2 flex-wrap">
+                {[1, 2, 5, 10, 20].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => setBook({...book, num_persons: n})}
+                    data-testid={`book-preset-${n}`}
+                    className={`px-3 py-2 rounded-lg text-xs font-semibold border ${Number(book.num_persons) === n ? "bg-[var(--bv-primary)] text-white border-[var(--bv-primary)]" : "bg-white border-[var(--bv-border)]"}`}
+                  >
+                    {n === 1 ? "Solo" : `${n} pax`}
+                  </button>
+                ))}
+                <input data-testid="book-persons" type="number" min="1" max="100" className="bv-input" style={{width: 90}} value={book.num_persons} onChange={(e) => setBook({...book, num_persons: e.target.value})}/>
+              </div>
+              {Number(book.num_persons) > 1 && (
+                <div className="text-[10px] text-[var(--bv-ink-muted)] mt-1">
+                  Group of {book.num_persons} — a single QR is issued to you (the leader). Print {book.num_persons} wristbands at the counter.
+                </div>
+              )}
             </div>
             <div>
               <label className="bv-label-mini block mb-1">Payment</label>

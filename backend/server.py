@@ -407,18 +407,22 @@ async def create_booking(body: BookingCreate, current: dict = Depends(get_curren
         "reprint_count": 0,
         "cancelled": False,
         "remarks": body.remarks or "",
+        "is_group": body.is_group or (body.num_persons > 1 and (body.member_names or [])),
+        "group_leader_name": body.group_leader_name or ((devotee or {}).get("name") or body.devotee_name or ""),
+        "member_names": body.member_names or [],
         "created_by": current["id"],
         "created_at": now_iso(),
     }
     await db.bookings.insert_one(dict(doc))
-    await audit(current, "create", "booking", doc["id"], {"txn": txn})
+    await audit(current, "create", "booking", doc["id"], {"txn": txn, "group": doc["is_group"], "n": body.num_persons})
 
     # WhatsApp notification (mock)
     mobile = doc["devotee_mobile"]
     if mobile:
+        group_suffix = f"\nGroup Size: {body.num_persons}" if doc["is_group"] else ""
         msg = (
             f"Dear Devotee,\nYour Battery Vehicle booking is Successfully Registered.\n"
-            f"Transaction: {txn}\nDate: {body.journey_date}\nSlot: {body.slot_id}\n"
+            f"Transaction: {txn}\nDate: {body.journey_date}\nSlot: {body.slot_id}{group_suffix}\n"
             f"Please visit the counter to collect your wristband."
         )
         await notify_whatsapp(mobile, msg, {"txn": txn})
@@ -799,6 +803,97 @@ async def list_stock(counter_id: Optional[str] = None, entry_date: Optional[str]
 # ============================================================
 # CASH COLLECTION (DCR)
 # ============================================================
+@api.get("/dcr/auto")
+async def compute_dcr(
+    counter_id: str,
+    date: Optional[str] = None,
+    shift_id: Optional[str] = None,
+    current: dict = Depends(require_roles(*ALL_STAFF_ROLES)),
+):
+    """Compute DCR breakdown automatically from paid bookings for a counter+date+shift."""
+    query_date = date or datetime.now(timezone.utc).date().isoformat()
+
+    # If shift_id supplied, restrict to shift time window (based on created_at parts of the day)
+    shift = None
+    if shift_id:
+        shift = await db.shifts.find_one({"id": shift_id}, {"_id": 0})
+
+    q = {"counter_id": counter_id, "payment_status": "paid", "cancelled": {"$ne": True}}
+    # Filter by created_at date (issuance date). Also include journey_date match as fallback for pre-print collections.
+    q["$or"] = [
+        {"created_at": {"$regex": f"^{query_date}"}},
+        {"journey_date": query_date},
+    ]
+
+    breakdown = {"cash": 0.0, "upi": 0.0, "card": 0.0, "online": 0.0}
+    booking_count = 0
+    persons = 0
+    async for b in db.bookings.find(q, {"payment_mode": 1, "amount": 1, "num_persons": 1}):
+        mode = (b.get("payment_mode") or "cash").lower()
+        if mode not in breakdown:
+            mode = "cash"
+        breakdown[mode] += float(b.get("amount", 0) or 0)
+        booking_count += 1
+        persons += int(b.get("num_persons", 0) or 0)
+
+    total = sum(breakdown.values())
+    return {
+        "counter_id": counter_id,
+        "date": query_date,
+        "shift_id": shift_id,
+        "shift_name": (shift or {}).get("name"),
+        "bookings": booking_count,
+        "persons": persons,
+        "cash": breakdown["cash"],
+        "upi": breakdown["upi"],
+        "card": breakdown["card"],
+        "online": breakdown["online"],
+        "expected_total": total,
+        "computed_at": now_iso(),
+    }
+
+
+@api.post("/dcr/auto-close")
+async def auto_close_shift(
+    counter_id: str,
+    date: Optional[str] = None,
+    shift_id: Optional[str] = None,
+    remarks: Optional[str] = "",
+    current: dict = Depends(require_roles("counter_operator", "admin", "super_admin")),
+):
+    """Compute and persist DCR in one shot. Idempotent per (counter, date, shift)."""
+    computed = await compute_dcr(counter_id=counter_id, date=date, shift_id=shift_id, current=current)
+
+    filt = {"counter_id": counter_id, "date": computed["date"], "shift_id": shift_id, "auto": True}
+    doc = {
+        **filt,
+        "id": new_id(),
+        "cash": computed["cash"],
+        "upi": computed["upi"],
+        "card": computed["card"],
+        "online": computed["online"],
+        "total": computed["expected_total"],
+        "expected_total": computed["expected_total"],
+        "difference": 0.0,
+        "bookings": computed["bookings"],
+        "persons": computed["persons"],
+        "remarks": remarks or "",
+        "operator_id": current["id"],
+        "operator_name": current.get("name"),
+        "created_at": now_iso(),
+    }
+    # Upsert
+    existing = await db.cash_collections.find_one(filt)
+    if existing:
+        await db.cash_collections.update_one(filt, {"$set": {k: v for k, v in doc.items() if k != "id"}})
+        doc["id"] = existing.get("id", doc["id"])
+    else:
+        await db.cash_collections.insert_one(dict(doc))
+    await audit(current, "auto_dcr_close", "cash_collection", doc["id"], {"total": doc["total"]})
+    doc.pop("_id", None)
+    return doc
+
+
 @api.post("/dcr")
 async def submit_dcr(body: CashCollection, current: dict = Depends(require_roles("counter_operator", "admin", "super_admin"))):
     total = body.cash + body.upi + body.card + body.online
@@ -808,6 +903,7 @@ async def submit_dcr(body: CashCollection, current: dict = Depends(require_roles
         **body.model_dump(),
         "total": total,
         "difference": diff,
+        "auto": False,
         "operator_id": current["id"],
         "operator_name": current.get("name"),
         "created_at": now_iso(),
@@ -826,6 +922,83 @@ async def list_dcr(counter_id: Optional[str] = None, date: Optional[str] = None,
     if date:
         q["date"] = date
     return await db.cash_collections.find(q, {"_id": 0}).sort("created_at", -1).to_list(500)
+
+
+# ============================================================
+# BACKUP & RESTORE
+# ============================================================
+BACKUP_COLLECTIONS = [
+    "users", "devotees", "counters", "slots", "shifts", "vehicles", "routes",
+    "wristband_colors", "fares", "quotas", "bookings", "reprints",
+    "protocol_requests", "stock_entries", "cash_collections",
+    "cms_pages", "announcements", "news", "faqs", "banners", "gallery",
+    "trip_logs", "whatsapp_log", "audit_logs",
+]
+
+
+@api.get("/system/backup")
+async def system_backup(current: dict = Depends(require_roles("super_admin"))):
+    """Export all collections as JSON. Passwords remain bcrypt-hashed."""
+    out = {"generated_at": now_iso(), "temple": TEMPLE_NAME, "collections": {}}
+    for c in BACKUP_COLLECTIONS:
+        items = await db[c].find({}, {"_id": 0}).to_list(100000)
+        out["collections"][c] = items
+    await audit(current, "backup", "system", "", {"collections": len(BACKUP_COLLECTIONS)})
+    return out
+
+
+class RestorePayload(BaseModel):
+    collections: dict
+    wipe: bool = False
+
+
+@api.post("/system/restore")
+async def system_restore(body: RestorePayload, current: dict = Depends(require_roles("super_admin"))):
+    """Restore from a backup JSON. If wipe=true, existing docs are removed first (per collection)."""
+    counts = {}
+    for c, items in body.collections.items():
+        if c not in BACKUP_COLLECTIONS or not isinstance(items, list):
+            continue
+        if body.wipe:
+            await db[c].delete_many({})
+        if items:
+            # Upsert by id when possible
+            for item in items:
+                if "id" in item:
+                    await db[c].update_one({"id": item["id"]}, {"$set": item}, upsert=True)
+                else:
+                    await db[c].insert_one(item)
+        counts[c] = len(items)
+    await audit(current, "restore", "system", "", {"counts": counts, "wipe": body.wipe})
+    return {"ok": True, "restored": counts}
+
+
+@api.post("/system/mongodump")
+async def system_mongodump(current: dict = Depends(require_roles("super_admin"))):
+    """Trigger a mongodump into /app/backend/backups/<timestamp>/. Returns file path."""
+    import subprocess
+    from datetime import datetime as _dt
+    stamp = _dt.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    out_dir = Path("/app/backend/backups") / stamp
+    out_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        proc = subprocess.run(
+            ["mongodump", "--uri", os.environ["MONGO_URL"], "--db", os.environ["DB_NAME"], "--out", str(out_dir)],
+            capture_output=True, text=True, timeout=120,
+        )
+        ok = proc.returncode == 0
+        await audit(current, "mongodump", "system", str(out_dir), {"ok": ok})
+        return {"ok": ok, "path": str(out_dir), "stdout": proc.stdout[-500:], "stderr": proc.stderr[-500:]}
+    except FileNotFoundError:
+        return {"ok": False, "error": "mongodump binary not installed on server"}
+
+
+@api.get("/system/backups")
+async def list_backups(current: dict = Depends(require_roles("super_admin"))):
+    base = Path("/app/backend/backups")
+    if not base.exists():
+        return []
+    return sorted([{"name": p.name, "path": str(p)} for p in base.iterdir() if p.is_dir()], key=lambda x: x["name"], reverse=True)
 
 
 # ============================================================
@@ -997,6 +1170,20 @@ async def _seed_users():
         elif not verify_password(s["password"], existing.get("password_hash", "")):
             await db.users.update_one({"email": s["email"]}, {"$set": {"password_hash": hash_password(s["password"])}})
 
+    # Auto-assign counter_id to counter operators and vehicle_id to drivers if missing
+    first_counter = await db.counters.find_one({"code": "C1"}, {"id": 1})
+    if first_counter:
+        await db.users.update_one(
+            {"email": "counter1@temple.gov.in", "$or": [{"counter_id": {"$exists": False}}, {"counter_id": None}, {"counter_id": ""}]},
+            {"$set": {"counter_id": first_counter["id"]}},
+        )
+    first_vehicle = await db.vehicles.find_one({"code": "BV-001"}, {"id": 1})
+    if first_vehicle:
+        await db.users.update_one(
+            {"email": "driver1@temple.gov.in", "$or": [{"vehicle_id": {"$exists": False}}, {"vehicle_id": None}, {"vehicle_id": ""}]},
+            {"$set": {"vehicle_id": first_vehicle["id"]}},
+        )
+
 
 async def _seed_counters_and_slots():
     if await db.counters.count_documents({}) == 0:
@@ -1075,9 +1262,9 @@ async def _seed_cms():
 async def seed():
     """Seed initial users, config, and CMS if empty."""
     await _ensure_indexes()
-    await _seed_users()
     await _seed_counters_and_slots()
     await _seed_config()
+    await _seed_users()  # after counters+vehicles so we can link counter_id/vehicle_id
     await _seed_cms()
 
 

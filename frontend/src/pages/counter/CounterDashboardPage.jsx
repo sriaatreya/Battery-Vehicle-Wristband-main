@@ -12,7 +12,10 @@ export default function CounterDashboardPage() {
   const [q, setQ] = useState("");
   const [results, setResults] = useState([]);
   const [counters, setCounters] = useState([]);
-  const [counterId, setCounterId] = useState(localStorage.getItem("bv_counter_id") || "");
+  const initialCounter = user?.counter_id || localStorage.getItem("bv_counter_id") || "";
+  const [counterId, setCounterId] = useState(initialCounter);
+  const isCounterOp = user?.role === "counter_operator";
+  const locked = isCounterOp && !!user?.counter_id;
   const nav = useNavigate();
 
   useEffect(() => { api.get("/counters").then((r) => setCounters(r.data)); }, []);
@@ -32,7 +35,7 @@ export default function CounterDashboardPage() {
         subtitle="Search bookings, collect payment, and print Zebra HC100 wristbands. Use the QR search to accept online bookings."
         right={
           <div className="flex gap-2">
-            <select data-testid="counter-selector" className="bv-input" value={counterId} onChange={(e)=>setCounterId(e.target.value)} style={{width:220}}>
+            <select data-testid="counter-selector" className="bv-input" value={counterId} onChange={(e)=>setCounterId(e.target.value)} style={{width:220}} disabled={locked}>
               <option value="">Select Counter…</option>
               {counters.map((c) => <option key={c.id} value={c.id}>{c.code} · {c.name}</option>)}
             </select>

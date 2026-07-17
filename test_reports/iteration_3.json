@@ -1,0 +1,41 @@
+{
+  "summary": "Iteration 3 testing complete. Backend: 15/16 tests passing (Auto DCR compute+close idempotent, manual DCR, counter/vehicle seed assignment, backup 24-collection, RBAC 403 for non-super-admin, restore upsert, mongodump+listing all PASS). One CRITICAL BUG: POST /api/bookings/spot ignores is_group/member_names/group_leader_name fields — they are accepted by the model but never persisted to the booking document. Devotee POST /api/bookings correctly persists these. Frontend: DCR counter-lock, close-shift AUTO pill, Spot group presets (all 6), Group Spot Booking title switch, Devotee OTP-login + presets (1/2/5/10/20), and Backup page (JSON/mongodump/restore cards + working mongodump) all verified working.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/bookings/spot", "issue": "Group booking fields (is_group, member_names, group_leader_name) are accepted by SpotBookingCreate model but NEVER persisted in the booking document created in server.py spot_booking(). Response returns is_group=None, member_names missing. Must add these fields to the doc dict (see lines 451-477). Impact: counter-side group bookings cannot be distinguished from single bookings, and the print page cannot render N wristbands because is_group flag is absent.", "priority": "CRITICAL"}
+    ],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "SpotBookingPage member inputs", "issue": "Clicking preset-10 renders 9 member-name inputs (excluding group-leader). Task expected 10. Verify with product intent — leader may occupy the 'name' field separately. Minor discrepancy vs. review-request wording.", "selector": "input[placeholder*='Member']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration3.py",
+    "/app/test_reports/pytest/iteration3_results.xml"
+  ],
+  "action_items": [
+    "Fix /api/bookings/spot to include is_group, group_leader_name, member_names in the persisted booking document (server.py line ~451). Mirror /bookings endpoint (see lines 410-412).",
+    "Verify whether SpotBookingPage should render N or N-1 member-name inputs (leader-inclusive vs leader-separate)."
+  ],
+  "critical_code_review_comments": [
+    "server.py spot_booking() drops is_group/member_names/group_leader_name silently — silent field loss is a persistence anti-pattern. Consider using body.model_dump() and overlaying computed fields.",
+    "compute_dcr uses $regex on created_at ISO string for date match — works but inefficient at scale. Consider storing a `booking_date` day-string field for indexed queries.",
+    "server.py file is 1303 lines — exceeds 700-line guideline. Should be split into routers (auth, bookings, dcr, system, cms).",
+    "system_mongodump swallows non-FileNotFoundError exceptions via bare try — subprocess errors other than binary-missing would raise 500 with no context.",
+    "auto_close_shift filter uses shift_id which may be None; ensure Mongo query on {shift_id: None} matches consistently across calls (verified idempotent in test)."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration3.py (new)"
+  ],
+  "success_rate": {"backend": "94% (15/16)", "frontend": "~90% (7/8 verified flows working)"},
+  "test_credentials": "Used credentials from /app/memory/test_credentials.md — all working. Counter operator counter_id and driver vehicle_id are populated by seed as required.",
+  "seed_data_creation": "Test created a few TEST_ prefixed devotees/bookings via spot & devotee flows. Not cleaned up (kept small).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Backend tests live at /app/backend/tests/test_iteration3.py. The single failing backend test test_spot_group_booking is due to the persistence bug in server.py spot_booking() — once fixed by main agent, this test should pass. Frontend flows verified via playwright against preview URL. Devotee OTP-login flow: mobile 9876543210 / OTP 123456 works. mongodump binary present at /usr/bin/mongodump and produces dated folders under /app/backend/backups/.",
+  "rca of the issue": "spot_booking() in /app/backend/server.py builds the booking doc field-by-field (lines 451-477) and never reads body.is_group / body.member_names / body.group_leader_name. In contrast, the online /bookings endpoint (line 410) computes is_group correctly. Fix: add `\"is_group\": body.is_group or (body.num_persons > 1 and bool(body.member_names)), \"group_leader_name\": body.group_leader_name or body.devotee_name, \"member_names\": body.member_names or []` into the spot doc dict."
+}
