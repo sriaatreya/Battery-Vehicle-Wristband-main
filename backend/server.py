@@ -48,7 +48,7 @@ api = APIRouter(prefix="/api")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 logger = logging.getLogger("wristband-erp")
 
-TEMPLE_NAME = os.environ.get("TEMPLE_NAME", "Temple Administration")
+TEMPLE_NAME = os.environ.get("TEMPLE_NAME", "Shri Mata Vaishno Devi Shrine Board")
 
 
 def _validate_mobile(mobile: str) -> str:
@@ -1209,7 +1209,7 @@ async def get_branding():
         "hero_title": doc.get("hero_title") or "Book your Battery Vehicle Wristband",
         "hero_subtitle": doc.get("hero_subtitle") or "Skip the queue with QR-verified wristband tickets. Instant WhatsApp confirmation, secure Aadhaar-verified booking, and dedicated counters for VIPs & Protocol.",
         "footer_description": doc.get("footer_description") or "Official Battery Vehicle booking portal. Enterprise ERP + CMS by Temple Administration.",
-        "footer_copyright": doc.get("footer_copyright") or "Battery Vehicle Wristband ERP",
+        "footer_copyright": doc.get("footer_copyright") or f"© {datetime.now(timezone.utc).year} Shri Mata Vaishno Devi Shrine Board · Battery Vehicle Wristband ERP",
     }
 
 

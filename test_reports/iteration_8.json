@@ -1,0 +1,54 @@
+{
+  "summary": "Iter 8 — Verified branding backend (temple_name default, editable footer_copyright, admin 403, restore) and frontend LoginPage + BrandingPage. Public homepage rendering blocked by a critical auth-interceptor regression that redirects '/' to '/login' when anonymous, so the public footer copyright could not be visually verified (but backend value is correct).",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "api.js response interceptor / AuthProvider",
+        "issue": "Anonymous visits to '/' redirect to '/login'. AuthProvider mounts on every route and calls GET /api/auth/me. When user is not authenticated, backend returns 401 and the global axios response interceptor in /app/frontend/src/lib/api.js (lines 34-38) redirects window.location.href='/login' because the whitelist only spares paths starting with '/login' or '/devotee'. Net effect: the entire PublicHomePage is unreachable for anonymous users, so footer_copyright, hero image and marketing sections are never shown to real users.",
+        "selector": "n/a (route '/')",
+        "priority": "HIGH"
+      }
+    ],
+    "integration_issues": [
+      {
+        "flow": "Public homepage footer copyright verification",
+        "issue": "Cannot verify frontend rendering of brand.footer_copyright on '/' because of the redirect bug above. Backend GET /api/branding returns the exact expected string, and PublicHomePage.jsx correctly renders {brand.footer_copyright} raw (no template prefix) in code review — but this cannot be visually validated end-to-end until the redirect issue is fixed.",
+        "affected_selectors": ["footer"]
+      }
+    ],
+    "design_issues": [
+      {
+        "screen": "LoginPage left panel (>=1280px)",
+        "issues": ["Temple photo IS visible through overlay (buildings/lights discernible) — meets 'temple photo must be visible' requirement. Overlay still has a noticeable magenta cast on the right half due to the to-[#D03D29]/45 gradient stop; consider lowering to /30 or shifting hue if a cleaner temple look is desired, but current state satisfies the acceptance criterion."]
+      }
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_branding_iter8.py",
+    "/app/test_reports/pytest/iter8.xml"
+  ],
+  "action_items": [
+    "Fix /app/frontend/src/lib/api.js interceptor: extend the whitelist so that a 401 on public routes ('/', '/terms', '/privacy', '/') does NOT force window.location.href='/login'. Alternatively, in AuthProvider, skip the /auth/me call (or swallow 401) when there is no cached user OR when pathname is a public route. Recommended smallest fix: if (err.response?.status === 401 && !err.config?.url?.includes('/auth/login') && !err.config?.url?.includes('/auth/me')) { ... } — i.e., don't redirect from 401 on /auth/me, since that call is a benign session probe.",
+    "After fix, re-verify: navigate '/' anonymous → PublicHomePage renders → footer copyright equals '© 2026 Shri Mata Vaishno Devi Shrine Board · Battery Vehicle Wristband ERP' verbatim."
+  ],
+  "critical_code_review_comments": [
+    "api.js: 401-triggered global redirect is too aggressive — it kills every public page the moment /auth/me returns 401. Either exempt /auth/me from the redirect branch, or exempt public routes ('/', '/terms', '/privacy') from the redirect target check.",
+    "AuthContext.jsx: calls /auth/me unconditionally on mount even when there is no cached user; consider skipping the probe when no bv_user cookie/localStorage flag exists to avoid the 401 storm on the homepage.",
+    "PublicHomePage.jsx and LoginPage.jsx correctly render raw brand.footer_copyright / brand.temple_name / brand.tagline and use object-cover with green fallback + onError — good.",
+    "BrandingPage helper text ('This is the exact text shown at the bottom of the public homepage...') is clear and matches spec."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_branding_iter8.py (new)"
+  ],
+  "success_rate": {"backend": "100% (5/5)", "frontend": "80% (login page, branding page, password toggle, backend data all verified; public homepage rendering blocked by pre-existing redirect bug)"},
+  "test_credentials": "admin@temple.gov.in / admin123 (super_admin), admin.ops@temple.gov.in / admin123 (admin) — both verified working",
+  "seed_data_creation": "None. Branding was mutated during tests and restored to spec at end (temple_name='Shri Mata Vaishno Devi Shrine Board', tagline='Battery Vehicle · Wristband ERP', footer_copyright='© 2026 Shri Mata Vaishno Devi Shrine Board · Battery Vehicle Wristband ERP').",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Backend branding endpoints are solid. The blocker for validating the public homepage footer visually is /app/frontend/src/lib/api.js response interceptor: any 401 (including AuthProvider's /auth/me probe on '/') triggers window.location.href='/login'. Once main agent exempts /auth/me from that redirect, re-run: anonymous GET '/' → expect footer text to match brand.footer_copyright raw. Login-page left panel image, password toggle, branding page (name/tagline/footer inputs + helper text) all pass. Restored branding to canonical values after tests.",
+  "rca of the issue": "Root cause of the '/' → '/login' regression: AuthProvider useEffect (AuthContext.jsx:23) calls api.get('/auth/me') unconditionally when the app mounts on ANY route. Anonymous users trigger a 401, and the global axios response interceptor in lib/api.js (lines 31-42) hard-redirects to /login whenever the current pathname does not start with '/login' or '/devotee'. Because '/' is neither, the public homepage is instantly replaced by the login page. Reproduction: (1) open incognito → GET https://<domain>/ → in <100ms the URL flips to /login. Mitigation (smallest patch): change the interceptor to also skip redirect when err.config.url.includes('/auth/me'), so the session-probe 401 is silent. Complementary: in AuthProvider only call /auth/me when a cached bv_user exists."
+}

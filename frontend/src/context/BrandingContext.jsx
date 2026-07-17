@@ -5,7 +5,7 @@ const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const Ctx = createContext(null);
 
 const DEFAULTS = {
-  temple_name: "Temple Administration",
+  temple_name: "Shri Mata Vaishno Devi Shrine Board",
   tagline: "Battery Vehicle · Wristband ERP",
   logo_url: "/logo512.png",
   primary_color: "#D03D29",
@@ -16,7 +16,7 @@ const DEFAULTS = {
   hero_title: "Book your Battery Vehicle Wristband",
   hero_subtitle: "Skip the queue with QR-verified wristband tickets. Instant WhatsApp confirmation, secure Aadhaar-verified booking, and dedicated counters for VIPs & Protocol.",
   footer_description: "Official Battery Vehicle booking portal. Enterprise ERP + CMS by Temple Administration.",
-  footer_copyright: "Battery Vehicle Wristband ERP",
+  footer_copyright: "© 2026 Shri Mata Vaishno Devi Shrine Board · Battery Vehicle Wristband ERP",
 };
 
 export function BrandingProvider({ children }) {

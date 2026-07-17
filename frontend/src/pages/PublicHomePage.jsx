@@ -22,9 +22,14 @@ export default function PublicHomePage() {
   return (
     <div className="bg-[var(--bv-bg)]">
       {/* Hero */}
-      <section className="relative min-h-[560px] flex items-center">
-        <img src={brand.hero_image_url} className="absolute inset-0 w-full h-full object-cover" alt=""/>
-        <div className="absolute inset-0 bg-gradient-to-br from-[#1B4332ee] via-[#3d1a1a99] to-[#D03D2988]"/>
+      <section className="relative min-h-[560px] flex items-center bg-[#1B4332]">
+        <img
+          src={brand.hero_image_url}
+          className="absolute inset-0 w-full h-full object-cover object-center"
+          alt=""
+          onError={(e) => { e.currentTarget.style.display = "none"; }}
+        />
+        <div className="absolute inset-0 bg-gradient-to-br from-[#0b1f19]/85 via-[#1a0f0f]/55 to-[#D03D29]/40"/>
         <div className="relative z-10 max-w-6xl mx-auto px-6 py-16 grid grid-cols-1 md:grid-cols-2 gap-10 items-center w-full">
           <div className="text-white">
             <div className="flex items-center gap-3 mb-4">
@@ -169,7 +174,7 @@ export default function PublicHomePage() {
           </div>
         </div>
         <div className="text-center text-xs text-white/40 mt-10 border-t border-white/5 pt-6">
-          © {new Date().getFullYear()} {brand.temple_name} · {brand.footer_copyright}
+          {brand.footer_copyright}
         </div>
       </footer>
     </div>

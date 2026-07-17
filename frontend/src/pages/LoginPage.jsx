@@ -35,14 +35,15 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen flex" data-testid="login-page">
-      <div className="hidden lg:flex flex-1 relative">
+      <div className="hidden lg:flex flex-1 relative bg-[#1B4332]">
         <img
           src={brand.hero_image_url}
           alt="Temple"
-          className="absolute inset-0 w-full h-full object-cover"
+          className="absolute inset-0 w-full h-full object-cover object-center"
+          onError={(e) => { e.currentTarget.style.display = "none"; }}
         />
-        <div className="absolute inset-0 bg-gradient-to-br from-[#1B4332cc] via-[#3d1a1acc] to-[#D03D29aa]" />
-        <div className="relative z-10 p-16 flex flex-col justify-between text-white w-full">
+        <div className="absolute inset-0 bg-gradient-to-br from-[#0b1f19]/85 via-[#1a0f0f]/60 to-[#D03D29]/45" />
+        <div className="relative z-10 p-10 xl:p-16 flex flex-col justify-between text-white w-full">
           <div>
             <div className="flex items-center gap-3 mb-4">
               <BrandLogo size={56} />

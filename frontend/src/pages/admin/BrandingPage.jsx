@@ -140,8 +140,8 @@ export default function BrandingPage() {
               <textarea className="bv-input h-20 py-2" value={b.footer_description || ""} onChange={(e) => setB({...b, footer_description: e.target.value})} data-testid="branding-footer-description" placeholder="Short blurb shown under the logo in the footer."/>
             </Field>
             <Field label="Footer Copyright Line">
-              <input className="bv-input" value={b.footer_copyright || ""} onChange={(e) => setB({...b, footer_copyright: e.target.value})} data-testid="branding-footer-copyright" placeholder="Battery Vehicle Wristband ERP"/>
-              <div className="text-[10px] text-[var(--bv-ink-muted)] mt-1">Displayed as: © {new Date().getFullYear()} {b.temple_name} · {b.footer_copyright || "…"}</div>
+              <input className="bv-input" value={b.footer_copyright || ""} onChange={(e) => setB({...b, footer_copyright: e.target.value})} data-testid="branding-footer-copyright" placeholder="© 2026 Shri Mata Vaishno Devi Shrine Board · Battery Vehicle Wristband ERP"/>
+              <div className="text-[10px] text-[var(--bv-ink-muted)] mt-1">This is the exact text shown at the bottom of the public homepage. Type it fully as you want it to appear.</div>
             </Field>
           </div>
         </div>
