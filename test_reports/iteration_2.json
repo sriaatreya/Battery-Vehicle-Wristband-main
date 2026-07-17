@@ -1,0 +1,29 @@
+{
+  "summary": "Iteration 2 hardening pass tested: httpOnly cookies + CSRF, real Gemini Aadhaar OCR, mock WhatsApp/Payment integrations. Backend: 13/13 new tests + 26/26 iteration-1 regression tests all pass (39/39 total). The iteration-1 stock KeyError bug is now fixed. Frontend: cookie flow verified via Playwright — access_token is HttpOnly (not readable in document.cookie), csrf_token IS readable, no bv_token in localStorage, only bv_user. CSRF axios interceptor works: created + deleted a Wristband Color via UI with only cookie auth (proves X-CSRF-Token is auto-attached). Logout clears cookies and /api/auth/me returns 401. Devotee OTP (9876543210/123456) login lands on /devotee.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/test_iteration2.py",
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/iteration2_results.xml",
+    "/app/test_reports/pytest/regression_results.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "server.py still 1116 lines — recommend split into routers (auth, bookings, config, cms, reports, integrations).",
+    "/api/auth/login returns raw mongo user doc (via user.pop('password_hash')); consider a UserOut pydantic response_model to enforce schema.",
+    "AadhaarOcrService.extract() returns bare dict with no HTTP-level validation of image size/dimensions before calling Gemini — a huge upload will still be b64-encoded and forwarded. Consider a max-bytes guard (e.g., 5MB) before base64.",
+    "PaymentService.verify_signature returns True unconditionally in mock mode — server should log that mock verification was used to avoid silent prod misconfig.",
+    "CSRF check in auth_utils._verify_csrf uses secrets.compare_digest — good. But GET/HEAD/OPTIONS/TRACE are exempted implicitly; that's correct per spec.",
+    "Cookie 'path' hard-coded to '/'; if backend is ever mounted under a prefix other than /api this needs review.",
+    "aadhaar_ocr singleton is created at import time — env var changes require a process restart (documented behavior, but worth a note).",
+    "Frontend Wristband Color modal inputs lack data-testid, name attribute, and label association — makes automated testing brittle (had to select by index)."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration2.py"],
+  "success_rate": {"backend": "100% (39/39)", "frontend": "100% of tested flows"},
+  "test_credentials": "All 6 staff creds work. Devotee OTP=123456 works for any 10-digit mobile.",
+  "seed_data_creation": "No new seed data created; iteration-1 seed still valid.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Two pytest files: /app/backend/tests/backend_test.py (iteration 1 regression, 26 tests) and /app/backend/tests/test_iteration2.py (iteration 2 new: cookies+CSRF, integrations, mock payment/whatsapp, real Gemini OCR, 13 tests). Run both. For UI tests, note that Wristband Color modal inputs have no name/label/data-testid — target by input index (0=name, 1=color-picker, 2=hex text, 3=description) and select by tag. Env keys: EMERGENT_LLM_KEY is set (Gemini OCR live); TWILIO_* and RAZORPAY_* are empty so integrations stay in mock mode."
+}

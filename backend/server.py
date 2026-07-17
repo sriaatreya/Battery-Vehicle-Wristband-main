@@ -31,10 +31,13 @@ from models import (
     CmsPage, Announcement, NewsItem, Faq, Banner, GalleryItem,
     QrScanRequest,
 )
+from pydantic import BaseModel
 from auth_utils import (
     hash_password, verify_password, create_access_token, decode_token,
     get_current_user, require_roles, ALL_STAFF_ROLES,
+    COOKIE_NAME, CSRF_COOKIE, CSRF_HEADER, set_auth_cookies, clear_auth_cookies, cookie_kwargs, generate_csrf_token,
 )
+from integrations import whatsapp, payment, aadhaar_ocr, integration_status
 
 # ------------ Setup ------------
 from database import db, close as db_close
@@ -65,17 +68,10 @@ async def audit(user: dict, action: str, entity: str, entity_id: str = "", detai
 
 
 async def notify_whatsapp(mobile: str, message: str, meta: dict | None = None):
-    """Mocked WhatsApp notifier - stores message log."""
-    doc = {
-        "id": new_id(),
-        "to": mobile,
-        "message": message,
-        "meta": meta or {},
-        "status": "SENT (MOCK)",
-        "created_at": now_iso(),
-    }
-    await db.whatsapp_log.insert_one(doc)
-    return doc
+    """Sends via Twilio if configured, else logs to db (mock)."""
+    if not mobile:
+        return None
+    return await whatsapp.send(mobile, message, meta)
 
 
 async def next_transaction_id() -> str:
@@ -101,14 +97,63 @@ def qr_png_base64(payload: str) -> str:
 # ------------ Health ------------
 @api.get("/")
 async def root():
-    return {"message": "Temple Wristband ERP API", "temple": TEMPLE_NAME}
+    return {"message": "Temple Wristband ERP API", "temple": TEMPLE_NAME, "integrations": integration_status()}
+
+
+@api.get("/integrations/status")
+async def get_integration_status():
+    return integration_status()
+
+
+# ------------ Payment (Razorpay when configured) ------------
+class CreateOrderRequest(BaseModel):
+    booking_id: str
+
+
+@api.post("/payment/order")
+async def create_payment_order(body: CreateOrderRequest, current: dict = Depends(get_current_user)):
+    b = await db.bookings.find_one({"id": body.booking_id}, {"_id": 0})
+    if not b:
+        raise HTTPException(status_code=404, detail="Booking not found")
+    if b.get("payment_status") == "paid":
+        raise HTTPException(status_code=400, detail="Already paid")
+    order = payment.create_order(float(b.get("amount", 0)), receipt=b["transaction_id"])
+    await db.bookings.update_one({"id": body.booking_id}, {"$set": {"payment_order_id": order["order_id"], "payment_provider": order["provider"]}})
+    return order
+
+
+class VerifyPaymentRequest(BaseModel):
+    booking_id: str
+    razorpay_order_id: Optional[str] = None
+    razorpay_payment_id: Optional[str] = None
+    razorpay_signature: Optional[str] = None
+
+
+@api.post("/payment/verify")
+async def verify_payment(body: VerifyPaymentRequest, current: dict = Depends(get_current_user)):
+    b = await db.bookings.find_one({"id": body.booking_id})
+    if not b:
+        raise HTTPException(status_code=404, detail="Booking not found")
+    ok = True
+    if body.razorpay_order_id and body.razorpay_payment_id and body.razorpay_signature:
+        ok = payment.verify_signature(body.razorpay_order_id, body.razorpay_payment_id, body.razorpay_signature)
+    if not ok:
+        raise HTTPException(status_code=400, detail="Payment signature verification failed")
+    await db.bookings.update_one({"id": body.booking_id}, {"$set": {
+        "payment_status": "paid",
+        "status": "paid",
+        "payment_mode": "online",
+        "payment_id": body.razorpay_payment_id or "mock_pay",
+    }})
+    await audit(current, "payment_verified", "booking", body.booking_id)
+    return {"ok": True}
 
 
 # ============================================================
 # AUTH
 # ============================================================
 @api.post("/auth/login")
-async def login(body: LoginRequest):
+async def login(body: LoginRequest, response: Response):
     email = body.email.lower().strip()
     user = await db.users.find_one({"email": email})
     if not user or not verify_password(body.password, user.get("password_hash", "")):
@@ -116,9 +161,12 @@ async def login(body: LoginRequest):
     if not user.get("active", True):
         raise HTTPException(status_code=403, detail="Account disabled")
     token = create_access_token(user["id"], email, user["role"])
+    csrf = generate_csrf_token()
+    set_auth_cookies(response, token, csrf)
     user.pop("password_hash", None)
     user.pop("_id", None)
-    return {"token": token, "user": user}
+    # Return token in body for legacy Bearer clients too; frontend uses cookie by default.
+    return {"token": token, "csrf_token": csrf, "user": user}
 
 
 @api.get("/auth/me")
@@ -127,8 +175,9 @@ async def me(current: dict = Depends(get_current_user)):
 
 
 @api.post("/auth/logout")
-async def logout(current: dict = Depends(get_current_user)):
+async def logout(response: Response, current: dict = Depends(get_current_user)):
     await audit(current, "logout", "auth")
+    clear_auth_cookies(response)
     return {"ok": True}
 
 
@@ -149,7 +198,7 @@ async def send_otp(body: SendOtpRequest):
 
 
 @api.post("/auth/devotee/verify-otp")
-async def verify_otp(body: VerifyOtpRequest):
+async def verify_otp(body: VerifyOtpRequest, response: Response):
     mobile = body.mobile.strip()
     rec = await db.otp_codes.find_one({"mobile": mobile})
     if not rec or rec.get("code") != body.otp:
@@ -176,7 +225,9 @@ async def verify_otp(body: VerifyOtpRequest):
         devotee.pop("_id", None)
     await db.otp_codes.delete_one({"mobile": mobile})
     token = create_access_token(devotee["id"], f"devotee:{mobile}", "devotee")
-    return {"token": token, "user": {**devotee, "role": "devotee"}}
+    csrf = generate_csrf_token()
+    set_auth_cookies(response, token, csrf)
+    return {"token": token, "csrf_token": csrf, "user": {**devotee, "role": "devotee"}}
 
 
 @api.put("/devotees/me")
@@ -194,18 +245,13 @@ async def update_my_profile(body: DevoteeProfile, current: dict = Depends(requir
 
 @api.post("/devotees/mock-ocr")
 async def mock_ocr(file: UploadFile = File(...), current: dict = Depends(require_roles("devotee"))):
-    """Mock Aadhaar OCR - returns simulated extracted data."""
-    # In production, integrate with a real OCR API
+    """Aadhaar OCR endpoint. Uses Gemini Vision when EMERGENT_LLM_KEY is set, mock otherwise.
+    Kept endpoint name for backward compatibility."""
     contents = await file.read()
-    fake_names = ["Ravi Kumar", "Priya Sharma", "Anitha Reddy", "Vikram Rao", "Sunitha Devi"]
-    import random
-    return {
-        "aadhaar_name": random.choice(fake_names),
-        "aadhaar_no": f"XXXX-XXXX-{random.randint(1000, 9999)}",
-        "confidence": 0.94,
-        "size_bytes": len(contents),
-        "note": "MOCK OCR - Replace with real Aadhaar OCR provider",
-    }
+    mime = file.content_type or ""
+    result = await aadhaar_ocr.extract(contents, mime)
+    result["size_bytes"] = len(contents)
+    return result
 
 
 # ============================================================
@@ -1048,10 +1094,22 @@ async def shutdown():
 
 app.include_router(api)
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_credentials=True,
-    allow_origins=os.environ.get("CORS_ORIGINS", "*").split(","),
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+# CORS: when using cookies (withCredentials), origins MUST NOT be "*".
+# We reflect the request origin if CORS_ORIGINS="*", otherwise use the configured list.
+_cors_env = os.environ.get("CORS_ORIGINS", "*").strip()
+if _cors_env == "*":
+    app.add_middleware(
+        CORSMiddleware,
+        allow_credentials=True,
+        allow_origin_regex=".*",
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+else:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_credentials=True,
+        allow_origins=_cors_env.split(","),
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
